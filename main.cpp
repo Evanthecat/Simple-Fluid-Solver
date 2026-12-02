@@ -4,45 +4,8 @@
 #include <algorithm>
 #include <cmath>
 #include "libraries/eigen-5.0.1/Eigen/IterativeLinearSolvers"
-
-struct Cell {
-    float p;
-    std::vector<float> u;
-    std::vector<int> pos;
-    std::string cellType; // fluid, air, or solid
-    int layer;
-
-    Cell* neighbor1; // (x + 1, y, z)
-    Cell* neighbor2; // (x, y + 1, z)
-    Cell* neighbor3; // (x + 1, y + 1, z)
-    Cell* neighbor4; // (x, y, z + 1)
-    Cell* neighbor5; // (x + 1, y, z + 1)
-    Cell* neighbor6; // (x, y + 1, z + 1)
-    Cell* neighbor7; // (x + 1, y + 1, z + 1)
-
-    bool neighbor1Exists = false;
-    bool neighbor2Exists = false;
-    bool neighbor3Exists = false;
-    bool neighbor4Exists = false;
-    bool neighbor5Exists = false;
-    bool neighbor6Exists = false;
-    bool neighbor7Exists = false;
-
-    std::vector<float> temp;
-    int tempInt; // For pressure solve
-
-    Cell(){}
-
-    Cell(std::vector<int> pos, std::string cellType, int layer, float p = 0.0f, std::vector<float> u = {0.0f, 0.0f, 0.0f}) : p(p), u(u), pos(pos), cellType(cellType), layer(layer)
-    {}
-};
-
-struct MarkerParticle {
-    std::vector<float> pos;
-
-    MarkerParticle(float pos) : pos(pos)
-    {}
-};
+#include <print>
+#include "classes.h"
 
 // Equation 11 or Section 4.1 Step 1
 std::unordered_map<int, Cell> grid;
@@ -77,7 +40,6 @@ float pAtm = 1.0; // Change later
 int hashFunction(int x, int y, int z) {
     return 541 * x + 79 * y + 31 * z;
 }
-
 
 // Assuming z is up/down
 std::vector<float> calculateViscosity(int x, int y, int z, float deltaT, float kinematicViscosity) {
@@ -267,6 +229,16 @@ float getInterpolatedValue(float x, float y, float z, int index) {
 }
 
 int main(void) {
+    // Not part of loop: init marker particles
+    for (int i = 0; i < 10; i++) {
+        for (int j = 0; j < 10; j++) {
+            for (int k = 0; k < 10; k++) {
+                MarkerParticle newParticle({.25f + .05f * i, .25f + .05f * j, .25f + .05f * k});
+                markerParticles.push_back(newParticle);
+            }
+        }
+    }
+
     for (auto cell : grid) {
         float cellVelocity = sqrt(pow(cell.second.u[0], 2) + pow(cell.second.u[1], 2) + pow(cell.second.u[2], 2));
 
