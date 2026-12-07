@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Simple Fluid Solver/Simple Fluid Solver.vcxproj" Id="7a62d0dd-ccad-40e0-8416-d6f808bcfbe2" />
+</Solution>
