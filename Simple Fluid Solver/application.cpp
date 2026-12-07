@@ -67,8 +67,14 @@ class Application
 		VmaAllocator allocator{ VK_NULL_HANDLE };
 
 		// Window/surface
+		VkSurfaceKHR surface{ VK_NULL_HANDLE };
+
 		// Swapchain
 		updateSwapchain = false;
+		VkSwapchainKHR swapchain{ VK_NULL_HANDLE };
+		std::vector<VkImage> swapchainImages;
+		std::vector<VkImageView> swapchainImageViews;
+		
 	public:
 		void initInstance()
 		{
@@ -197,6 +203,69 @@ class Application
 
 		void initWindow()
 		{
+			// TODO: edit to have the window size as filling the screen by default
+			SDL_Window* window = SDL_CreateWindow("Simple Fluid Simulator", 1280u, 720u, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE);
+			assert(window);
+
+			check(SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface));
+			check(SDL_GetWindowSize(window, &windowSize.x, &windowSize.y));
+		}
+
+		void initSwapchain()
+		{
+			VkSurfaceCapabilitiesKHR surfaceCaps{};
+			check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(devices[deviceIndex], surface, &surfaceCaps));
+			VkExtent2D swapchainExtent{ surfaceCaps.currentExtent };
+			if (surfaceCaps.currentExtent.width == 0xFFFFFFFF)
+			{
+				swapchainExtent = { .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y) };
+			}
+
+			const VkFormat imageFormat{ VK_FORMAT_B8G8R8A8_SRGB };
+			VkSwapchainCreateInfoKHR swapchainInfo
+			{
+				.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
+				.surface = surface,
+				.minImageCount = surfaceCaps.minImageCount,
+				.imageFormat = imageFormat,
+				.imageColorSpace = VK_COLORSPACE_SRGB_NONLINEAR_KHR,
+				.imageExtent{ .width = swapchainExtent.width, .height = swapchainExtent.height },
+				.imageArrayLayers = 1,
+				.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+				.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR,
+				.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+				.presentMode = VK_PRESENT_MODE_FIFO_KHR
+			};
+
+			check(vkCreateSwapchainKHR(device, &swapchainInfo, nullptr, &swapchain));
+
+			// Color/main images
+			uint32_t imageCount{ 0 };
+			check(vkGetSwapchainImagesKHR(device, swapchain, &imageCount, nullptr));
+			swapchainImages.resize(imageCount);
+			check(vkGetSwapchainImagesKHR(device, swapchain, &imageCount, swapchainImages.data()));
+			
+			swapchainImageViews.resize(imageCount);
+			for (auto i = 0; i < imageCount; i++)
+			{
+				VkImageViewCreateInfo viewInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+					.image = swapchainImages[i],
+					.viewType = VK_IMAGE_VIEW_TYPE_2D,
+					.format = imageFormat,
+					.subresourceRange
+					{
+						.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+						.levelCount = 1,
+						.layerCount = 1
+					}
+				};
+
+				check(vkCreateImageView(device, &viewInfo, nullptr, &swapchainImageViews[i]));
+			}
+
+			// Depth images
 			// TODO
 		}
 
@@ -206,5 +275,6 @@ class Application
 			initDevice();
 			initVMA();
 			initWindow();
+			initSwapchain();
 		}
 };
