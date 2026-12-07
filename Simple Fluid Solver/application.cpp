@@ -60,6 +60,7 @@ class Application
 
 		// Device
 		uint32_t deviceIndex{ 0 }; // Change to set graphics physical device
+		std::vector<VkPhysicalDevice> devices;
 		VkDevice device{ VK_NULL_HANDLE };
 		VkQueue queue{ VK_NULL_HANDLE };
 
@@ -68,9 +69,10 @@ class Application
 
 		// Window/surface
 		VkSurfaceKHR surface{ VK_NULL_HANDLE };
+		glm::ivec2 windowSize{};
 
 		// Swapchain
-		updateSwapchain = false;
+		bool updateSwapchain = false;
 		VkSwapchainKHR swapchain{ VK_NULL_HANDLE };
 		std::vector<VkImage> swapchainImages;
 		std::vector<VkImageView> swapchainImageViews;
@@ -100,7 +102,7 @@ class Application
 				.ppEnabledExtensionNames = instanceExtensions
 			};
 
-			check(vkCreateInstance(&instanceInfo, nullptr, &instance));
+			check(vkCreateInstance(&instanceInfo, nullptr, &instance), "Unable to create Vulkan instance");
 			volkLoadInstance(instance);
 		}
 
@@ -108,9 +110,9 @@ class Application
 		{
 			// Physical device
 			uint32_t deviceCount{ 0 };
-			check(vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr));
-			std::vector<VkPhysicalDevice> devices(deviceCount);
-			check(vkEnumeratePhysicalDevices(instance, &deviceCount, devices.data()));
+			check(vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr), "Unable to fetch physical device count");
+			devices.resize(deviceCount);
+			check(vkEnumeratePhysicalDevices(instance, &deviceCount, devices.data()), "Unable to fetch physical devices");
 
 			assert(deviceIndex < deviceCount);
 
@@ -133,14 +135,14 @@ class Application
 					break;
 				}
 			}
-			check(SDL_Vulkan_GetPresentationSupport(instance, devices[deviceIndex], queueFamilyIndex));
+			check(SDL_Vulkan_GetPresentationSupport(instance, devices[deviceIndex], queueFamilyIndex), "Unable to check device for presentation support");
 
 			// Logical device
 			// TODO: might not need all features for bounding box and billboard rendering (or might need more)
 			const float queuePriorities{ 1.0f };
 			VkDeviceQueueCreateInfo queueInfo
 			{
-				.sType = VK_STRUCTURE_TYPE_QUEUE_CREATE_INFO,
+				.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
 				.queueFamilyIndex = queueFamilyIndex,
 				.queueCount = 1,
 				.pQueuePriorities = &queuePriorities
@@ -177,11 +179,11 @@ class Application
 				.pEnabledFeatures = &enabledVk10Features
 			};
 
-			check(vkCreateDevice(devices[deviceIndex], &deviceInfo, nullptr, &device));
-			vkGetDeviceQueue(device, queueFamily, 0, &queue);
+			check(vkCreateDevice(devices[deviceIndex], &deviceInfo, nullptr, &device), "Unable to create Vulkan logical device");
+			vkGetDeviceQueue(device, queueFamilyIndex, 0, &queue);
 		}
 
-		initVMA()
+		void initVMA()
 		{
 			VmaVulkanFunctions vkFunctions
 			{
@@ -198,7 +200,7 @@ class Application
 				.instance = instance
 			};
 
-			check(vmaCreateAllocator(&allocatorInfo, &allocator));
+			check(vmaCreateAllocator(&allocatorInfo, &allocator), "Unable to create VMA allocator");
 		}
 
 		void initWindow()
@@ -207,14 +209,14 @@ class Application
 			SDL_Window* window = SDL_CreateWindow("Simple Fluid Simulator", 1280u, 720u, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE);
 			assert(window);
 
-			check(SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface));
-			check(SDL_GetWindowSize(window, &windowSize.x, &windowSize.y));
+			check(SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface), "Unable to create SDL surface");
+			check(SDL_GetWindowSize(window, &windowSize.x, &windowSize.y), "Unable to fetch SDL window size");
 		}
 
 		void initSwapchain()
 		{
 			VkSurfaceCapabilitiesKHR surfaceCaps{};
-			check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(devices[deviceIndex], surface, &surfaceCaps));
+			check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(devices[deviceIndex], surface, &surfaceCaps), "Unable to fetch physical device surface capabilities");
 			VkExtent2D swapchainExtent{ surfaceCaps.currentExtent };
 			if (surfaceCaps.currentExtent.width == 0xFFFFFFFF)
 			{
@@ -237,13 +239,13 @@ class Application
 				.presentMode = VK_PRESENT_MODE_FIFO_KHR
 			};
 
-			check(vkCreateSwapchainKHR(device, &swapchainInfo, nullptr, &swapchain));
+			check(vkCreateSwapchainKHR(device, &swapchainInfo, nullptr, &swapchain), "Unable to create Vulkan swapchain");
 
 			// Color/main images
 			uint32_t imageCount{ 0 };
-			check(vkGetSwapchainImagesKHR(device, swapchain, &imageCount, nullptr));
+			check(vkGetSwapchainImagesKHR(device, swapchain, &imageCount, nullptr), "Unable to fetch swapchain image count");
 			swapchainImages.resize(imageCount);
-			check(vkGetSwapchainImagesKHR(device, swapchain, &imageCount, swapchainImages.data()));
+			check(vkGetSwapchainImagesKHR(device, swapchain, &imageCount, swapchainImages.data()), "Unable to fetch swapchain images");
 			
 			swapchainImageViews.resize(imageCount);
 			for (auto i = 0; i < imageCount; i++)
@@ -262,7 +264,7 @@ class Application
 					}
 				};
 
-				check(vkCreateImageView(device, &viewInfo, nullptr, &swapchainImageViews[i]));
+				check(vkCreateImageView(device, &viewInfo, nullptr, &swapchainImageViews[i]), "Unable to create color image view");
 			}
 
 			// Depth images
