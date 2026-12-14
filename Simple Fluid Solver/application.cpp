@@ -18,6 +18,11 @@
 #include <slang/slang.h>
 #include <slang/slang-com-ptr.h>
 
+struct ShaderData
+{
+	glm::mat4 projection;
+	glm::mat4 view;
+} shaderData{};
 
 class Application
 {
@@ -76,6 +81,12 @@ class Application
 		VkSwapchainKHR swapchain{ VK_NULL_HANDLE };
 		std::vector<VkImage> swapchainImages;
 		std::vector<VkImageView> swapchainImageViews;
+		uint32_t maxFramesInFlight{ 2 };
+
+		// Depth image
+		VkImage depthImage;
+		VmaAllocation depthImageAllocation;
+		VkImageView depthImageView;
 		
 	public:
 		void initInstance()
@@ -268,7 +279,7 @@ class Application
 			}
 
 			// Depth images
-			std::vector<VkFormat> depthFormatList{ VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORN_S8_UINT };
+			std::vector<VkFormat> depthFormatList{ VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT };
 			VkFormat depthFormat{ VK_FORMAT_UNDEFINED };
 			for (VkFormat& format : depthFormatList)
 			{
@@ -307,7 +318,7 @@ class Application
 				.flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT,
 				.usage = VMA_MEMORY_USAGE_AUTO
 			};
-			check(vmaCreateImage(allocator, &depthImageInfo, &allocationInfo, &depthImage, &depthImageAllocation, nullptr));
+			check(vmaCreateImage(allocator, &depthImageInfo, &allocationInfo, &depthImage, &depthImageAllocation, nullptr), "Unable to create depth image");
 
 			VkImageViewCreateInfo depthViewInfo
 			{
@@ -322,7 +333,20 @@ class Application
 					.layerCount = 1
 				}
 			};
-			check(vkCreateImageView(device, &depthViewInfo, nullptr, &depthImageView));
+			check(vkCreateImageView(device, &depthViewInfo, nullptr, &depthImageView), "Unable to create depth image view");
+		}
+
+		void allocateBuffers()
+		{
+			// TODO: Use solver to allocate points
+
+			for (auto i = 0; i < maxFramesInFlight; i++)
+			{
+				VkBufferCreateInfo uBufferInfo
+				{
+
+				}
+			}
 		}
 
 		void init()
@@ -332,5 +356,6 @@ class Application
 			initVMA();
 			initWindow();
 			initSwapchain();
+			allocateBuffers();
 		}
 };
