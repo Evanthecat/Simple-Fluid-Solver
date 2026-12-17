@@ -23,6 +23,13 @@ struct ShaderData
 	glm::mat4 projection;
 	glm::mat4 view;
 } shaderData{};
+struct ShaderDataBuffer
+{
+	VmaAllocation allocation{ VK_NULL_HANDLE };
+	VmaAllocationInfo allocationInfo{};
+	VkBuffer buffer{ VK_NULL_HANDLE };
+	VkDeviceAddress deviceAddress{};
+};
 
 class Application
 {
@@ -68,6 +75,7 @@ class Application
 		std::vector<VkPhysicalDevice> devices;
 		VkDevice device{ VK_NULL_HANDLE };
 		VkQueue queue{ VK_NULL_HANDLE };
+		uint32_t queueFamilyIndex{ 0 };
 
 		// VMA
 		VmaAllocator allocator{ VK_NULL_HANDLE };
@@ -87,6 +95,21 @@ class Application
 		VkImage depthImage;
 		VmaAllocation depthImageAllocation;
 		VkImageView depthImageView;
+
+		// Shader data
+		std::array<ShaderDataBuffer, maxFramesInFlight> shaderDataBuffers;
+
+		// Sync objects
+		std::array<VkFence, maxFramesInFlight> fences;
+		std::array<VkSemaphore, maxFramesInFlight> imageAcquiredSemaphores;
+		std::vector<VkSemaphore> renderCompleteSemaphores;
+
+		// Command pool objects
+		VkCommandPool commandPool{ VK_NULL_HANDLE };
+		std::array<VkCommandBuffer, maxFramesInFlight> commandBuffers;
+
+		// Shader
+		Slang::ComPtr<slang::IGlobalSession> slangGlobalSession;
 		
 	public:
 		void initInstance()
@@ -137,7 +160,6 @@ class Application
 			std::vector<VkQueueFamilyProperties> queueFamilies(queueFamilyCount);
 			vkGetPhysicalDeviceQueueFamilyProperties(devices[deviceIndex], &queueFamilyCount, queueFamilies.data());
 
-			uint32_t queueFamilyIndex{ 0 };
 			for (size_t i = 0; i < queueFamilies.size(); i++)
 			{
 				if (queueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)
@@ -344,9 +366,88 @@ class Application
 			{
 				VkBufferCreateInfo uBufferInfo
 				{
+					.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+					.size = sizeof(ShaderData),
+					.usage = VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT
+				};
+				VmaAllocationCreateInfo uBufferAllocationInfo
+				{
+					.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_ALLOW_TRANSFER_INSTEAD_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
+					.usage = VMA_MEMORY_USAGE_AUTO
+				};
+				check(vmaCreateBuffer(allocator, &uBufferInfo, &uBufferAllocationInfo, &shaderDataBuffers[i].buffer, &shaderDataBuffers[i].allocation, &shaderDataBuffers[i].allocationInfo), "Unable to allocate shader data buffer");
 
-				}
+				VkBufferDeviceAddressInfo uBufferBdaInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO,
+					.buffer = shaderDataBuffers[i].buffer
+				};
+				shaderDataBuffers[i].deviceAddress = vkGetBufferDeviceAddress(device, &uBufferBdaInfo);
 			}
+		}
+
+		void initSyncObjects()
+		{
+			VkSemaphoreCreateInfo semaphoreInfo{ .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
+			VkFenceCreateInfo fenceInfo{ .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, .flags = VK_FENCE_CREATE_SIGNALED_BIT };
+			for (auto i = 0; i < maxFramesInFlight; i++) {
+				check(vkCreateFence(device, &fenceInfo, nullptr, &fences[i]), "Unable to create fence for acquiring image");
+				check(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &imageAcquiredSemaphores[i]), "Unable to create semaphore to signal acquired image");
+			}
+			renderCompleteSemaphores.resize(swapchainImages.size());
+			for (auto& semaphore : renderCompleteSemaphores) {
+				check(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &semaphore), "Unable to create semaphore to signal render completion");
+			}
+		}
+
+		void initCommandPool()
+		{
+			VkCommandPoolCreateInfo commandPoolInfo
+			{
+				.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+				.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
+				.queueFamilyIndex = queueFamilyIndex
+			};
+			check(vkCreateCommandPool(device, &commandPoolInfo, nullptr, &commandPool), "Unable to create command pool");
+
+			VkCommandBufferAllocateInfo commandBufferAllocationInfo
+			{
+				.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+				.commandPool = commandPool,
+				.commandBufferCount = maxFramesInFlight
+			};
+			check(vkAllocateCommandBuffers(device, &commandBufferAllocationInfo, commandBuffers.data()), "Unable to allocate command buffers");
+		}
+
+		void initShader()
+		{
+			slang::createGlobalSession(slangGlobalSession.writeRef());
+			auto slangTargets
+			{ std::to_array<slang::TargetDesc>({ { .format{ SLANG_SPIRV }, .profile{ slangGlobalSession->findProfile("spirv_1_4") } } }) };
+			auto slangOptions{ std::to_array<slang::CompilerOptionEntry>({ { slang::CompilerOptionName::EmitSpirvDirectly,{ slang::CompilerOptionValueKind::Int, 1 } } }) };
+			slang::SessionDesc slangSessionDesc
+			{ 
+				.targets{ slangTargets.data() }, 
+				.targetCount{ SlangInt(slangTargets.size()) }, 
+				.defaultMatrixLayoutMode = SLANG_MATRIX_LAYOUT_COLUMN_MAJOR, 
+				.compilerOptionEntries{ slangOptions.data() }, 
+				.compilerOptionEntryCount{ uint32_t(slangOptions.size()) } 
+			};
+
+			Slang::ComPtr<slang::ISession> slangSession;
+			slangGlobalSession->createSession(slangSessionDesc, slangSession.writeRef());
+			// TODO: change path and moduleName
+			Slang::ComPtr<slang::IModule> slangModule{ slangSession->loadModuleFromSource("triangle", "assets/shader.slang", nullptr, nullptr) };
+			Slang::ComPtr<ISlangBlob> spirv;
+			slangModule->getTargetCode(0, spirv.writeRef());
+			VkShaderModuleCreateInfo shaderModuleInfo{ .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = spirv->getBufferSize(), .pCode = (uint32_t*)spirv->getBufferPointer() };
+			VkShaderModule shaderModule{};
+			check(vkCreateShaderModule(device, &shaderModuleInfo, nullptr, &shaderModule), "Unable to create shader module");
+		}
+
+		void createPipeline()
+		{
+
 		}
 
 		void init()
@@ -357,5 +458,9 @@ class Application
 			initWindow();
 			initSwapchain();
 			allocateBuffers();
+			initSyncObjects();
+			initCommandPool();
+			initShader();
+			createPipeline();
 		}
 };
