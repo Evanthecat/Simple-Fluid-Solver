@@ -31,6 +31,12 @@ struct ShaderDataBuffer
 	VkDeviceAddress deviceAddress{};
 };
 
+// TODO: Put this here for now, but might change it for compatibility with simulation stuff
+struct Vertex
+{
+	glm::vec3 pos;
+};
+
 class Application
 {
 	private:
@@ -91,6 +97,9 @@ class Application
 		std::vector<VkImageView> swapchainImageViews;
 		uint32_t maxFramesInFlight{ 2 };
 
+		const VkFormat imageFormat{ VK_FORMAT_B8G8R8A8_SRGB };
+		VkFormat depthFormat{ VK_FORMAT_UNDEFINED };
+
 		// Depth image
 		VkImage depthImage;
 		VmaAllocation depthImageAllocation;
@@ -110,7 +119,14 @@ class Application
 
 		// Shader
 		Slang::ComPtr<slang::IGlobalSession> slangGlobalSession;
-		
+		VkShaderModule shaderModule{ VK_NULL_HANDLE };
+
+		// Pipeline
+		VkPipelineLayout pipelineLayout{ VK_NULL_HANDLE };
+		VkPipeline pipeline{ VK_NULL_HANDLE };
+
+		// Render loop
+
 	public:
 		void initInstance()
 		{
@@ -256,7 +272,6 @@ class Application
 				swapchainExtent = { .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y) };
 			}
 
-			const VkFormat imageFormat{ VK_FORMAT_B8G8R8A8_SRGB };
 			VkSwapchainCreateInfoKHR swapchainInfo
 			{
 				.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
@@ -302,7 +317,6 @@ class Application
 
 			// Depth images
 			std::vector<VkFormat> depthFormatList{ VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT };
-			VkFormat depthFormat{ VK_FORMAT_UNDEFINED };
 			for (VkFormat& format : depthFormatList)
 			{
 				VkFormatProperties2 formatProperties{ .sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2 };
@@ -447,7 +461,98 @@ class Application
 
 		void createPipeline()
 		{
+			VkPushConstantRange pushConstantRange{ .stageFlags = VK_SHADER_STAGE_VERTEX_BIT, .size = sizeof(VkDeviceAddress) };
+			VkPipelineLayoutCreateInfo pipelineLayoutInfo{
+				.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+				.setLayoutCount = 0,
+				.pSetLayouts = nullptr, // TODO: Disabled set layouts because no descriptor sets are used for textures. I think push constants are still needed for shader data.
+				.pushConstantRangeCount = 1,
+				.pPushConstantRanges = &pushConstantRange
+			};
+			check(vkCreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, &pipelineLayout), "Unable to create pipeline layout");
 
+			std::vector<VkPipelineShaderStageCreateInfo> shaderStages
+			{
+				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = shaderModule, .pName = "main" }, // TODO: if error, rename to "application"
+				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = shaderModule, .pName = "main" }
+			};
+			VkVertexInputBindingDescription vertexBinding{ .binding = 0, .stride = sizeof(Vertex), .inputRate = VK_VERTEX_INPUT_RATE_VERTEX };
+			std::vector<VkVertexInputAttributeDescription> vertexAttributes // TODO: Keep as vector in case I add more attributes later
+			{
+				{ .location = 0, .binding = 0, .format = VK_FORMAT_R32G32B32_SFLOAT }
+			};
+			VkPipelineVertexInputStateCreateInfo vertexInputState
+			{
+				.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+				.vertexBindingDescriptionCount = 1,
+				.pVertexBindingDescriptions = &vertexBinding,
+				.vertexAttributeDescriptionCount = static_cast<uint32_t>(vertexAttributes.size()),
+				.pVertexAttributeDescriptions = vertexAttributes.data(),
+			};
+
+			VkPipelineInputAssemblyStateCreateInfo inputAssemblyState{
+				.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, 
+				.topology = VK_PRIMITIVE_TOPOLOGY_POINT_LIST // TODO: Changed to point cloud; might need to change other things later
+			};
+
+			std::vector<VkDynamicState> dynamicStates{ VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
+			VkPipelineDynamicStateCreateInfo dynamicState
+			{ 
+				.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, 
+				.dynamicStateCount = 2, 
+				.pDynamicStates = dynamicStates.data()
+			};
+
+			VkPipelineViewportStateCreateInfo viewportState{
+				.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, 
+				.viewportCount = 1, 
+				.scissorCount = 1
+			};
+			VkPipelineRasterizationStateCreateInfo rasterizationState{
+				.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+				.lineWidth = 1.0f
+			};
+			VkPipelineMultisampleStateCreateInfo multisampleState{
+				.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+				.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT
+			};
+			VkPipelineDepthStencilStateCreateInfo depthStencilState{
+				.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+				.depthTestEnable = VK_TRUE,
+				.depthWriteEnable = VK_TRUE,
+				.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL
+			};
+			VkPipelineColorBlendAttachmentState blendAttachment{ .colorWriteMask = 0xF };
+			VkPipelineColorBlendStateCreateInfo colorBlendState{
+				.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+				.attachmentCount = 1,
+				.pAttachments = &blendAttachment
+			};
+
+			VkPipelineRenderingCreateInfo renderingInfo{
+				.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
+				.colorAttachmentCount = 1,
+				.pColorAttachmentFormats = &imageFormat,
+				.depthAttachmentFormat = depthFormat
+			};
+
+			VkGraphicsPipelineCreateInfo pipelineInfo{
+				.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+				.pNext = &renderingInfo,
+				.stageCount = 2,
+				.pStages = shaderStages.data(),
+				.pVertexInputState = &vertexInputState,
+				.pInputAssemblyState = &inputAssemblyState,
+				.pViewportState = &viewportState,
+				.pRasterizationState = &rasterizationState,
+				.pMultisampleState = &multisampleState,
+				.pDepthStencilState = &depthStencilState,
+				.pColorBlendState = &colorBlendState,
+				.pDynamicState = &dynamicState,
+				.layout = pipelineLayout
+			};
+
+			check(vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline), "Unable to create graphics pipeline");
 		}
 
 		void init()
@@ -462,5 +567,10 @@ class Application
 			initCommandPool();
 			initShader();
 			createPipeline();
+		}
+
+		void runUpdateLoop()
+		{
+			// TODO
 		}
 };
