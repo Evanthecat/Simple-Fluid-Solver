@@ -2,3 +2,5 @@
 **/.vs
 **/External Libraries/*
 !**/External Libraries/.gitkeep
+**/x64
+**/.git

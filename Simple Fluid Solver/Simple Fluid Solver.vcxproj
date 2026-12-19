@@ -20,7 +20,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="application.cpp" />
-    <ClCompile Include="main.cpp" />
+    <ClCompile Include="simulator.h" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="classes.h" />

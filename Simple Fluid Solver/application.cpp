@@ -1,5 +1,4 @@
 #define VOLK_IMPLEMENTATION
-#include <vulkan/vulkan.h>
 #include <volk/volk.h>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -17,6 +16,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include <slang/slang.h>
 #include <slang/slang-com-ptr.h>
+// TODO: Fix these dependencies because I have like 1,000 dependency errors from them
 
 struct ShaderData
 {
@@ -931,3 +931,11 @@ class Application
 			vkDestroyInstance(instance, nullptr);
 		}
 };
+
+int main(int argc, char* argv[])
+{
+	Application application{};
+	application.init();
+	application.runUpdateLoop();
+	application.destroyApplication();
+}
