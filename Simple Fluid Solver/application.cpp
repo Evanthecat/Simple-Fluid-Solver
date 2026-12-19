@@ -87,20 +87,38 @@ class Application
 		VmaAllocator allocator{ VK_NULL_HANDLE };
 
 		// Window/surface
+		SDL_Window* window;
 		VkSurfaceKHR surface{ VK_NULL_HANDLE };
 		glm::ivec2 windowSize{};
 
 		// Swapchain
+		VkSurfaceCapabilitiesKHR surfaceCapabilities{};
+		VkSwapchainCreateInfoKHR swapchainInfo; // TODO: Check if defining the variable like this causes errors later on
+
 		bool updateSwapchain = false;
+
 		VkSwapchainKHR swapchain{ VK_NULL_HANDLE };
+
+		uint32_t imageCount{ 0 };
+
 		std::vector<VkImage> swapchainImages;
 		std::vector<VkImageView> swapchainImageViews;
-		uint32_t maxFramesInFlight{ 2 };
+
+		static const uint32_t maxFramesInFlight{ 2 };
 
 		const VkFormat imageFormat{ VK_FORMAT_B8G8R8A8_SRGB };
 		VkFormat depthFormat{ VK_FORMAT_UNDEFINED };
 
+		// Vertex buffers
+		VkDeviceSize vBufferSize;
+
+		const VkDeviceSize indexCount{ 100 };
+
+		VkBuffer vBuffer{ VK_NULL_HANDLE };
+		VmaAllocation vBufferAllocation{ VK_NULL_HANDLE };
+
 		// Depth image
+		VkImageCreateInfo depthImageInfo;
 		VkImage depthImage;
 		VmaAllocation depthImageAllocation;
 		VkImageView depthImageView;
@@ -109,6 +127,8 @@ class Application
 		std::array<ShaderDataBuffer, maxFramesInFlight> shaderDataBuffers;
 
 		// Sync objects
+		VkSemaphoreCreateInfo semaphoreInfo; // TODO: Again, check if variable initialization works like this later
+
 		std::array<VkFence, maxFramesInFlight> fences;
 		std::array<VkSemaphore, maxFramesInFlight> imageAcquiredSemaphores;
 		std::vector<VkSemaphore> renderCompleteSemaphores;
@@ -126,7 +146,10 @@ class Application
 		VkPipeline pipeline{ VK_NULL_HANDLE };
 
 		// Render loop
+		uint32_t frameIndex{ 0 };
+		uint32_t imageIndex{ 0 };
 
+		glm::vec3 cameraPosition{ 0.0f, 0.0f, -6.0f };
 	public:
 		void initInstance()
 		{
@@ -255,7 +278,7 @@ class Application
 		void initWindow()
 		{
 			// TODO: edit to have the window size as filling the screen by default
-			SDL_Window* window = SDL_CreateWindow("Simple Fluid Simulator", 1280u, 720u, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE);
+			window = SDL_CreateWindow("Simple Fluid Simulator", 1280u, 720u, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE);
 			assert(window);
 
 			check(SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface), "Unable to create SDL surface");
@@ -264,10 +287,10 @@ class Application
 
 		void initSwapchain()
 		{
-			VkSurfaceCapabilitiesKHR surfaceCaps{};
-			check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(devices[deviceIndex], surface, &surfaceCaps), "Unable to fetch physical device surface capabilities");
-			VkExtent2D swapchainExtent{ surfaceCaps.currentExtent };
-			if (surfaceCaps.currentExtent.width == 0xFFFFFFFF)
+			VkSurfaceCapabilitiesKHR surfaceCapabilities{};
+			check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(devices[deviceIndex], surface, &surfaceCapabilities), "Unable to fetch physical device surface capabilities");
+			VkExtent2D swapchainExtent{ surfaceCapabilities.currentExtent };
+			if (surfaceCapabilities.currentExtent.width == 0xFFFFFFFF)
 			{
 				swapchainExtent = { .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y) };
 			}
@@ -276,7 +299,7 @@ class Application
 			{
 				.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
 				.surface = surface,
-				.minImageCount = surfaceCaps.minImageCount,
+				.minImageCount = surfaceCapabilities.minImageCount,
 				.imageFormat = imageFormat,
 				.imageColorSpace = VK_COLORSPACE_SRGB_NONLINEAR_KHR,
 				.imageExtent{ .width = swapchainExtent.width, .height = swapchainExtent.height },
@@ -290,7 +313,6 @@ class Application
 			check(vkCreateSwapchainKHR(device, &swapchainInfo, nullptr, &swapchain), "Unable to create Vulkan swapchain");
 
 			// Color/main images
-			uint32_t imageCount{ 0 };
 			check(vkGetSwapchainImagesKHR(device, swapchain, &imageCount, nullptr), "Unable to fetch swapchain image count");
 			swapchainImages.resize(imageCount);
 			check(vkGetSwapchainImagesKHR(device, swapchain, &imageCount, swapchainImages.data()), "Unable to fetch swapchain images");
@@ -375,6 +397,39 @@ class Application
 		void allocateBuffers()
 		{
 			// TODO: Use solver to allocate points
+			// TODO: Placeholder code for vertex buffer
+			// Also added vBuffer and vBufferAllocation to shared variables
+			std::vector<Vertex> vertices{};
+
+			for (int i = 0; i < 10; i++)
+			{
+				for (int j = 0; j < 10; j++)
+				{
+					Vertex v
+					{
+						.pos = { static_cast<float>(i), static_cast<float>(j), 0.0f }
+					};
+					vertices.push_back(v);
+				}
+			}
+
+			VkDeviceSize vBufferSize{ sizeof(Vertex) * vertices.size() };
+			VkBufferCreateInfo bufferInfo
+			{
+				.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+				.size = vBufferSize,
+				.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT
+			};
+			VmaAllocationCreateInfo vBufferAllocationInfo
+			{
+				.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_ALLOW_TRANSFER_INSTEAD_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
+				.usage = VMA_MEMORY_USAGE_AUTO
+			};
+			VmaAllocationInfo vBufferAllocationProperties{};
+
+			check(vmaCreateBuffer(allocator, &bufferInfo, &vBufferAllocationInfo, &vBuffer, &vBufferAllocation, &vBufferAllocationProperties), "Unable to create vertex buffer");
+			memcpy(vBufferAllocationProperties.pMappedData, vertices.data(), vBufferSize);
+			// End of temp code
 
 			for (auto i = 0; i < maxFramesInFlight; i++)
 			{
@@ -404,11 +459,14 @@ class Application
 		{
 			VkSemaphoreCreateInfo semaphoreInfo{ .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
 			VkFenceCreateInfo fenceInfo{ .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, .flags = VK_FENCE_CREATE_SIGNALED_BIT };
+
 			for (auto i = 0; i < maxFramesInFlight; i++) {
 				check(vkCreateFence(device, &fenceInfo, nullptr, &fences[i]), "Unable to create fence for acquiring image");
 				check(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &imageAcquiredSemaphores[i]), "Unable to create semaphore to signal acquired image");
 			}
+
 			renderCompleteSemaphores.resize(swapchainImages.size());
+
 			for (auto& semaphore : renderCompleteSemaphores) {
 				check(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &semaphore), "Unable to create semaphore to signal render completion");
 			}
@@ -435,6 +493,7 @@ class Application
 
 		void initShader()
 		{
+			// Initialize Slang shader compiler
 			slang::createGlobalSession(slangGlobalSession.writeRef());
 			auto slangTargets
 			{ std::to_array<slang::TargetDesc>({ { .format{ SLANG_SPIRV }, .profile{ slangGlobalSession->findProfile("spirv_1_4") } } }) };
@@ -448,6 +507,7 @@ class Application
 				.compilerOptionEntryCount{ uint32_t(slangOptions.size()) } 
 			};
 
+			// Load shader
 			Slang::ComPtr<slang::ISession> slangSession;
 			slangGlobalSession->createSession(slangSessionDesc, slangSession.writeRef());
 			// TODO: change path and moduleName
@@ -461,6 +521,7 @@ class Application
 
 		void createPipeline()
 		{
+			// Set pipeline layout to include push constant for shader data
 			VkPushConstantRange pushConstantRange{ .stageFlags = VK_SHADER_STAGE_VERTEX_BIT, .size = sizeof(VkDeviceAddress) };
 			VkPipelineLayoutCreateInfo pipelineLayoutInfo{
 				.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
@@ -471,6 +532,7 @@ class Application
 			};
 			check(vkCreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, &pipelineLayout), "Unable to create pipeline layout");
 
+			// Define shader stages and vertex data properties
 			std::vector<VkPipelineShaderStageCreateInfo> shaderStages
 			{
 				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = shaderModule, .pName = "main" }, // TODO: if error, rename to "application"
@@ -490,11 +552,13 @@ class Application
 				.pVertexAttributeDescriptions = vertexAttributes.data(),
 			};
 
+			// Set primitive type
 			VkPipelineInputAssemblyStateCreateInfo inputAssemblyState{
 				.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, 
 				.topology = VK_PRIMITIVE_TOPOLOGY_POINT_LIST // TODO: Changed to point cloud; might need to change other things later
 			};
 
+			// Set dynamic states for viewport and scissor
 			std::vector<VkDynamicState> dynamicStates{ VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
 			VkPipelineDynamicStateCreateInfo dynamicState
 			{ 
@@ -503,6 +567,7 @@ class Application
 				.pDynamicStates = dynamicStates.data()
 			};
 
+			// Various other necessary settings
 			VkPipelineViewportStateCreateInfo viewportState{
 				.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, 
 				.viewportCount = 1, 
@@ -571,6 +636,298 @@ class Application
 
 		void runUpdateLoop()
 		{
-			// TODO
+			uint64_t lastTime{ SDL_GetTicks() };
+			bool quit{ false };
+
+			while (!quit)
+			{
+				// Wait for image acquisition
+				check(vkWaitForFences(device, 1, &fences[frameIndex], true, UINT64_MAX), "Unable to wait for image acquisition fence");
+				check(vkResetFences(device, 1, &fences[frameIndex]), "Unable to reset image acquisition fence");
+				checkSwapchain(vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, imageAcquiredSemaphores[frameIndex], VK_NULL_HANDLE, &imageIndex), "Unable to acquire next swapchain image");
+
+				// Update shader data
+				shaderData.projection = glm::perspective(glm::radians(45.0f), (float)windowSize.x / (float)windowSize.y, 0.1f, 32.0f);
+				shaderData.view = glm::translate(glm::mat4(1.0f), cameraPosition);
+				memcpy(shaderDataBuffers[frameIndex].allocationInfo.pMappedData, &shaderData, sizeof(ShaderData));
+
+				// Build command buffer
+				auto commandBuffer = commandBuffers[frameIndex];
+				check(vkResetCommandBuffer(commandBuffer, 0), "Unable to reset command buffer");
+
+				VkCommandBufferBeginInfo commandBufferBeginInfo{ .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
+				check(vkBeginCommandBuffer(commandBuffer, &commandBufferBeginInfo), "Unable to start command buffer recording");
+
+				// Set barriers for color and depth images to change image layout to optimal
+				std::array<VkImageMemoryBarrier2, 2> outputBarriers
+				{
+					VkImageMemoryBarrier2
+					{
+						.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+						.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+						.srcAccessMask = 0,
+						.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+						.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+						.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+						.newLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,
+						.image = swapchainImages[imageIndex],
+						.subresourceRange{ .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .levelCount = 1, .layerCount = 1 }
+					},
+					VkImageMemoryBarrier2
+					{
+						.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+						.srcStageMask = VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+						.srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+						.dstStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT,
+						.dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+						.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+						.newLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,
+						.image = depthImage,
+						.subresourceRange{ .aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, .levelCount = 1, .layerCount = 1 }
+					}
+				};
+				VkDependencyInfo barrierDependencyInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+					.imageMemoryBarrierCount = 2,
+					.pImageMemoryBarriers = outputBarriers.data()
+				};
+				vkCmdPipelineBarrier2(commandBuffer, &barrierDependencyInfo);
+
+				// Start rendering
+				VkRenderingAttachmentInfo colorAttachmentInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+					.imageView = swapchainImageViews[imageIndex],
+					.imageLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,
+					.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+					.storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+					.clearValue{ .color{ 0.0f, 0.0f, 0.0f, 1.0f } }
+				};
+				VkRenderingAttachmentInfo depthAttachmentInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+					.imageView = depthImageView,
+					.imageLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,
+					.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+					.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+					.clearValue = { .depthStencil = { 1.0f,  0 } }
+				};
+				VkRenderingInfo renderingInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+					.renderArea{ .extent{ .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y) } },
+					.layerCount = 1,
+					.colorAttachmentCount = 1,
+					.pColorAttachments = &colorAttachmentInfo,
+					.pDepthAttachment = &depthAttachmentInfo
+				};
+				vkCmdBeginRendering(commandBuffer, &renderingInfo);
+
+				// Update viewport and scissor
+				VkViewport viewport
+				{
+					.width = static_cast<float>(windowSize.x),
+					.height = static_cast<float>(windowSize.y),
+					.minDepth = 0.0f,
+					.maxDepth = 1.0f
+				};
+				vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+
+				VkRect2D scissor{ .extent{ .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y) } };
+				vkCmdSetScissor(commandBuffer, 0, 1, &scissor); // TODO: Check if swapped order broke anything; I don't think it should though.
+
+				// Bind objects and draw
+				vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+
+				VkDeviceSize vOffset{ 0 };
+
+				// TODO: Update this after adding vertex loading code
+				vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vBuffer, &vOffset);
+				vkCmdBindIndexBuffer(commandBuffer, vBuffer, vBufferSize, VK_INDEX_TYPE_UINT16);
+				vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(VkDeviceAddress), &shaderDataBuffers[frameIndex].deviceAddress);
+
+				// TODO: change to not be indexed; there is no need for indexed drawing for point clouds.
+				vkCmdDrawIndexed(commandBuffer, indexCount, 3, 0, 0, 0);
+
+				vkCmdEndRendering(commandBuffer);
+
+				// Set barrier to change color image layout to presentation layout
+				VkImageMemoryBarrier2 barrierPresent
+				{
+					.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+					.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+					.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+					.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+					.dstAccessMask = 0,
+					.oldLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,
+					.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+					.image = swapchainImages[imageIndex],
+					.subresourceRange{ .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .levelCount = 1, .layerCount = 1 }
+				};
+				VkDependencyInfo barrierPresentDependencyInfo{
+					.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+					.imageMemoryBarrierCount = 1,
+					.pImageMemoryBarriers = &barrierPresent
+				};
+				vkCmdPipelineBarrier2(commandBuffer, &barrierPresentDependencyInfo);
+
+				check(vkEndCommandBuffer(commandBuffer), "Unable to end command buffer recording");
+
+				// Submit to graphics queue
+				VkSemaphoreSubmitInfo waitSemaphoreInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
+					.semaphore = imageAcquiredSemaphores[frameIndex],
+					.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT
+				};
+				VkCommandBufferSubmitInfo commandBufferSubmitInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
+					.commandBuffer = commandBuffer
+				};
+				VkSemaphoreSubmitInfo signalSemaphoreInfo{
+					.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
+					.semaphore = renderCompleteSemaphores[imageIndex],
+					.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT
+				};
+				VkSubmitInfo2 submitInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
+					.waitSemaphoreInfoCount = 1,
+					.pWaitSemaphoreInfos = &waitSemaphoreInfo,
+					.commandBufferInfoCount = 1,
+					.pCommandBufferInfos = &commandBufferSubmitInfo,
+					.signalSemaphoreInfoCount = 1,
+					.pSignalSemaphoreInfos = &signalSemaphoreInfo,
+				};
+
+				check(vkQueueSubmit2(queue, 1, &submitInfo, fences[frameIndex]), "Unable to submit render commands to graphics queue");
+
+				// Present image
+				frameIndex = (frameIndex + 1) % maxFramesInFlight;
+
+				VkPresentInfoKHR presentInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+					.waitSemaphoreCount = 1,
+					.pWaitSemaphores = &renderCompleteSemaphores[imageIndex],
+					.swapchainCount = 1,
+					.pSwapchains = &swapchain,
+					.pImageIndices = &imageIndex
+				};
+
+				checkSwapchain(vkQueuePresentKHR(queue, &presentInfo), "Unable to present image from graphics queue");
+
+				// Event polling
+				float elapsedTime{ (SDL_GetTicks() - lastTime) / 1000.0f };
+				lastTime = SDL_GetTicks();
+
+				for (SDL_Event event; SDL_PollEvent(&event);)
+				{
+					if (event.type == SDL_EVENT_QUIT)
+					{
+						quit = true;
+						break;
+					}
+					// TODO: Add controls later
+					// Window resize
+					if (event.type == SDL_EVENT_WINDOW_RESIZED)
+					{
+						updateSwapchain = true;
+					}
+				}
+
+				// Recreate swapchain on window resize
+				if (updateSwapchain)
+				{
+					// Update swapchain info
+					check(SDL_GetWindowSize(window, &windowSize.x, &windowSize.y), "Unable to fetch SDL window size");
+					updateSwapchain = false;
+					check(vkDeviceWaitIdle(device), "Unable to wait for device operations to finish");
+					check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(devices[deviceIndex], surface, &surfaceCapabilities), "Unable to get physical device surface capabilities");
+					swapchainInfo.oldSwapchain = swapchain;
+					swapchainInfo.imageExtent = { .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y) };
+					check(vkCreateSwapchainKHR(device, &swapchainInfo, nullptr, &swapchain), "Unable to create swapchain");
+
+					// Recreate swapchain images
+					for (auto i = 0; i < imageCount; i++) {
+						vkDestroyImageView(device, swapchainImageViews[i], nullptr);
+					}
+
+					check(vkGetSwapchainImagesKHR(device, swapchain, &imageCount, nullptr), "Unable to fetch swapchain image count");
+					swapchainImages.resize(imageCount);
+					check(vkGetSwapchainImagesKHR(device, swapchain, &imageCount, swapchainImages.data()), "Unable to fetch swapchain images");
+
+					// Recreate swapchain image views
+					swapchainImageViews.resize(imageCount);
+
+					for (auto i = 0; i < imageCount; i++) {
+						VkImageViewCreateInfo viewInfo
+						{
+							.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+							.image = swapchainImages[i],
+							.viewType = VK_IMAGE_VIEW_TYPE_2D,
+							.format = imageFormat,
+							.subresourceRange = { .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .levelCount = 1, .layerCount = 1 }
+						};
+
+						check(vkCreateImageView(device, &viewInfo, nullptr, &swapchainImageViews[i]), "Unable to create image view for color image");
+					}
+
+					// Recreate semaphores
+					for (auto& semaphore : renderCompleteSemaphores) {
+						vkDestroySemaphore(device, semaphore, nullptr);
+					}
+
+					renderCompleteSemaphores.resize(imageCount);
+
+					for (auto& semaphore : renderCompleteSemaphores) {
+						check(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &semaphore), "Unable to create render complete semaphore");
+					}
+
+					vkDestroySwapchainKHR(device, swapchainInfo.oldSwapchain, nullptr);
+
+					// Recreate depth image and depth image view
+					vmaDestroyImage(allocator, depthImage, depthImageAllocation);
+					vkDestroyImageView(device, depthImageView, nullptr);
+					depthImageInfo.extent = { .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y), .depth = 1 };
+					VmaAllocationCreateInfo allocCI{ .flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT, .usage = VMA_MEMORY_USAGE_AUTO };
+					check(vmaCreateImage(allocator, &depthImageInfo, &allocCI, &depthImage, &depthImageAllocation, nullptr), "Unable to create depth image");
+					VkImageViewCreateInfo viewCI{ .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = depthImage, .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = depthFormat, .subresourceRange = { .aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT, .levelCount = 1, .layerCount = 1 } };
+					check(vkCreateImageView(device, &viewCI, nullptr, &depthImageView), "Unable to create depth image view");
+				}
+			}
+		}
+
+		void destroyApplication()
+		{
+			check(vkDeviceWaitIdle(device), "Unable to wait for device to finish operations");
+			for (auto i = 0; i < maxFramesInFlight; i++) {
+				vkDestroyFence(device, fences[i], nullptr);
+				vkDestroySemaphore(device, imageAcquiredSemaphores[i], nullptr);
+				vmaDestroyBuffer(allocator, shaderDataBuffers[i].buffer, shaderDataBuffers[i].allocation);
+			}
+			for (auto i = 0; i < renderCompleteSemaphores.size(); i++) {
+				vkDestroySemaphore(device, renderCompleteSemaphores[i], nullptr);
+			}
+			vmaDestroyImage(allocator, depthImage, depthImageAllocation);
+			vkDestroyImageView(device, depthImageView, nullptr);
+			for (auto i = 0; i < swapchainImageViews.size(); i++) {
+				vkDestroyImageView(device, swapchainImageViews[i], nullptr);
+			}
+			vmaDestroyBuffer(allocator, vBuffer, vBufferAllocation);
+			vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
+			vkDestroyPipeline(device, pipeline, nullptr);
+			vkDestroySwapchainKHR(device, swapchain, nullptr);
+			vkDestroySurfaceKHR(instance, surface, nullptr);
+			vkDestroyCommandPool(device, commandPool, nullptr);
+			vkDestroyShaderModule(device, shaderModule, nullptr);
+			vmaDestroyAllocator(allocator);
+			SDL_DestroyWindow(window);
+			SDL_QuitSubSystem(SDL_INIT_VIDEO);
+			SDL_Quit();
+			vkDestroyDevice(device, nullptr);
+			vkDestroyInstance(instance, nullptr);
 		}
 };

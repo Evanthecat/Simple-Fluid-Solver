@@ -3,7 +3,7 @@
     "revision": 0,
     "rules": [
         {
-            "primary-output": "x64\\Debug\\util.obj",
+            "primary-output": "x64\\Debug\\util.h.obj.dt.obj",
             "outputs": [
                 "x64\\Debug\\util.h.obj.dt.module.json",
                 "x64\\Debug\\util.h.obj.dt.d.json"
