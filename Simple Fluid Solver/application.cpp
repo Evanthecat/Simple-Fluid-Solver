@@ -69,6 +69,9 @@ class Application
 					updateSwapchain = true;
 					return;
 				}
+
+				std::cerr << message << std::endl;
+				exit(result);
 			}
 		}
 
@@ -511,7 +514,7 @@ class Application
 			Slang::ComPtr<slang::ISession> slangSession;
 			slangGlobalSession->createSession(slangSessionDesc, slangSession.writeRef());
 			// TODO: change path and moduleName
-			Slang::ComPtr<slang::IModule> slangModule{ slangSession->loadModuleFromSource("triangle", "assets/shader.slang", nullptr, nullptr) };
+			Slang::ComPtr<slang::IModule> slangModule{ slangSession->loadModuleFromSource("point cloud", "assets/shader.slang", nullptr, nullptr) }; // TODO: Changed moduleName
 			Slang::ComPtr<ISlangBlob> spirv;
 			slangModule->getTargetCode(0, spirv.writeRef());
 			VkShaderModuleCreateInfo shaderModuleInfo{ .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = spirv->getBufferSize(), .pCode = (uint32_t*)spirv->getBufferPointer() };
