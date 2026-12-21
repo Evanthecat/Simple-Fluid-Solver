@@ -16,7 +16,6 @@
 #include <glm/gtc/quaternion.hpp>
 #include <slang/slang.h>
 #include <slang/slang-com-ptr.h>
-// TODO: Fix these dependencies because I have like 1,000 dependency errors from them
 
 struct ShaderData
 {
@@ -75,7 +74,6 @@ class Application
 			}
 		}
 
-		// TODO: move above functions
 		// Instance
 		VkInstance instance{ VK_NULL_HANDLE };
 
@@ -96,7 +94,7 @@ class Application
 
 		// Swapchain
 		VkSurfaceCapabilitiesKHR surfaceCapabilities{};
-		VkSwapchainCreateInfoKHR swapchainInfo; // TODO: Check if defining the variable like this causes errors later on
+		VkSwapchainCreateInfoKHR swapchainInfo;
 
 		bool updateSwapchain = false;
 
@@ -115,7 +113,7 @@ class Application
 		// Vertex buffers
 		VkDeviceSize vBufferSize;
 
-		const VkDeviceSize indexCount{ 100 };
+		const VkDeviceSize vertexCount{ 100 };
 
 		VkBuffer vBuffer{ VK_NULL_HANDLE };
 		VmaAllocation vBufferAllocation{ VK_NULL_HANDLE };
@@ -130,7 +128,7 @@ class Application
 		std::array<ShaderDataBuffer, maxFramesInFlight> shaderDataBuffers;
 
 		// Sync objects
-		VkSemaphoreCreateInfo semaphoreInfo; // TODO: Again, check if variable initialization works like this later
+		VkSemaphoreCreateInfo semaphoreInfo;
 
 		std::array<VkFence, maxFramesInFlight> fences;
 		std::array<VkSemaphore, maxFramesInFlight> imageAcquiredSemaphores;
@@ -298,8 +296,7 @@ class Application
 				swapchainExtent = { .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y) };
 			}
 
-			VkSwapchainCreateInfoKHR swapchainInfo
-			{
+			swapchainInfo = {
 				.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
 				.surface = surface,
 				.minImageCount = surfaceCapabilities.minImageCount,
@@ -355,8 +352,7 @@ class Application
 			}
 			assert(depthFormat != VK_FORMAT_UNDEFINED);
 
-			VkImageCreateInfo depthImageInfo
-			{
+			depthImageInfo = {
 				.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
 				.imageType = VK_IMAGE_TYPE_2D,
 				.format = depthFormat,
@@ -460,7 +456,7 @@ class Application
 
 		void initSyncObjects()
 		{
-			VkSemaphoreCreateInfo semaphoreInfo{ .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
+			semaphoreInfo = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
 			VkFenceCreateInfo fenceInfo{ .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, .flags = VK_FENCE_CREATE_SIGNALED_BIT };
 
 			for (auto i = 0; i < maxFramesInFlight; i++) {
@@ -513,12 +509,12 @@ class Application
 			// Load shader
 			Slang::ComPtr<slang::ISession> slangSession;
 			slangGlobalSession->createSession(slangSessionDesc, slangSession.writeRef());
-			// TODO: change path and moduleName
 			Slang::ComPtr<slang::IModule> slangModule{ slangSession->loadModuleFromSource("point cloud", "assets/shader.slang", nullptr, nullptr) }; // TODO: Changed moduleName
+
 			Slang::ComPtr<ISlangBlob> spirv;
 			slangModule->getTargetCode(0, spirv.writeRef());
+
 			VkShaderModuleCreateInfo shaderModuleInfo{ .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = spirv->getBufferSize(), .pCode = (uint32_t*)spirv->getBufferPointer() };
-			VkShaderModule shaderModule{};
 			check(vkCreateShaderModule(device, &shaderModuleInfo, nullptr, &shaderModule), "Unable to create shader module");
 		}
 
@@ -538,7 +534,7 @@ class Application
 			// Define shader stages and vertex data properties
 			std::vector<VkPipelineShaderStageCreateInfo> shaderStages
 			{
-				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = shaderModule, .pName = "main" }, // TODO: if error, rename to "application"
+				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = shaderModule, .pName = "main" },
 				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = shaderModule, .pName = "main" }
 			};
 			VkVertexInputBindingDescription vertexBinding{ .binding = 0, .stride = sizeof(Vertex), .inputRate = VK_VERTEX_INPUT_RATE_VERTEX };
@@ -750,8 +746,7 @@ class Application
 				vkCmdBindIndexBuffer(commandBuffer, vBuffer, vBufferSize, VK_INDEX_TYPE_UINT16);
 				vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(VkDeviceAddress), &shaderDataBuffers[frameIndex].deviceAddress);
 
-				// TODO: change to not be indexed; there is no need for indexed drawing for point clouds.
-				vkCmdDrawIndexed(commandBuffer, indexCount, 3, 0, 0, 0);
+				vkCmdDraw(commandBuffer, vertexCount, 1, 0, 0);
 
 				vkCmdEndRendering(commandBuffer);
 
@@ -834,6 +829,9 @@ class Application
 						break;
 					}
 					// TODO: Add controls later
+					if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+						cameraPosition.z += (float)event.wheel.y * elapsedTime * 100.0f;
+					}
 					// Window resize
 					if (event.type == SDL_EVENT_WINDOW_RESIZED)
 					{
@@ -849,9 +847,10 @@ class Application
 					updateSwapchain = false;
 					check(vkDeviceWaitIdle(device), "Unable to wait for device operations to finish");
 					check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(devices[deviceIndex], surface, &surfaceCapabilities), "Unable to get physical device surface capabilities");
+
 					swapchainInfo.oldSwapchain = swapchain;
 					swapchainInfo.imageExtent = { .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y) };
-					check(vkCreateSwapchainKHR(device, &swapchainInfo, nullptr, &swapchain), "Unable to create swapchain");
+					check(vkCreateSwapchainKHR(device, &swapchainInfo, nullptr, &swapchain), "Unable to recreate swapchain");
 
 					// Recreate swapchain images
 					for (auto i = 0; i < imageCount; i++) {
@@ -875,7 +874,7 @@ class Application
 							.subresourceRange = { .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .levelCount = 1, .layerCount = 1 }
 						};
 
-						check(vkCreateImageView(device, &viewInfo, nullptr, &swapchainImageViews[i]), "Unable to create image view for color image");
+						check(vkCreateImageView(device, &viewInfo, nullptr, &swapchainImageViews[i]), "Unable to recreate image view for color image");
 					}
 
 					// Recreate semaphores
@@ -886,7 +885,7 @@ class Application
 					renderCompleteSemaphores.resize(imageCount);
 
 					for (auto& semaphore : renderCompleteSemaphores) {
-						check(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &semaphore), "Unable to create render complete semaphore");
+						check(vkCreateSemaphore(device, &semaphoreInfo, nullptr, &semaphore), "Unable to recreate render complete semaphore");
 					}
 
 					vkDestroySwapchainKHR(device, swapchainInfo.oldSwapchain, nullptr);
@@ -895,10 +894,12 @@ class Application
 					vmaDestroyImage(allocator, depthImage, depthImageAllocation);
 					vkDestroyImageView(device, depthImageView, nullptr);
 					depthImageInfo.extent = { .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y), .depth = 1 };
-					VmaAllocationCreateInfo allocCI{ .flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT, .usage = VMA_MEMORY_USAGE_AUTO };
-					check(vmaCreateImage(allocator, &depthImageInfo, &allocCI, &depthImage, &depthImageAllocation, nullptr), "Unable to create depth image");
-					VkImageViewCreateInfo viewCI{ .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = depthImage, .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = depthFormat, .subresourceRange = { .aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT, .levelCount = 1, .layerCount = 1 } };
-					check(vkCreateImageView(device, &viewCI, nullptr, &depthImageView), "Unable to create depth image view");
+
+					VmaAllocationCreateInfo allocationInfo{ .flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT, .usage = VMA_MEMORY_USAGE_AUTO };
+					check(vmaCreateImage(allocator, &depthImageInfo, &allocationInfo, &depthImage, &depthImageAllocation, nullptr), "Unable to recreate depth image");
+
+					VkImageViewCreateInfo viewInfo{ .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = depthImage, .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = depthFormat, .subresourceRange = { .aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT, .levelCount = 1, .layerCount = 1 } };
+					check(vkCreateImageView(device, &viewInfo, nullptr, &depthImageView), "Unable to recreate depth image view");
 				}
 			}
 		}
