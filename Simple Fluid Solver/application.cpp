@@ -829,6 +829,11 @@ class Application
 						break;
 					}
 					// TODO: Add controls later
+					if (event.type == SDL_EVENT_MOUSE_MOTION) {
+						if (event.button.button == SDL_BUTTON_LEFT) {
+							// TODO
+						}
+					}
 					if (event.type == SDL_EVENT_MOUSE_WHEEL) {
 						cameraPosition.z += (float)event.wheel.y * elapsedTime * 100.0f;
 					}
