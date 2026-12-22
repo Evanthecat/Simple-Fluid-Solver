@@ -1,12 +1,10 @@
 #include "util.h"
 
 
-typedef struct SimulatorInstanceCreateInfo
-{
-  // TODO
-};
-
 // TODO: Make update() do the timestep thing and make the marker particles accessible via a helper function
+// TODO: Cleanup class (it really is a mess)
+// TODO: Add error checks like for uninit marker particles
+// TODO: Learn better c++ practices for how to set "settings" for a class - maybe look into how Vulkan is designed
 class Simulator
 {
   private:
@@ -15,11 +13,11 @@ class Simulator
     
     double h = 1.0; // For now
     
-    double tMax = 99999999.0f; // Arbitrarily large number
-    double tMin = 0.0f; // No limit on min
-    double kCFL = 1.0f;
+    double tMax = 99999999.0; // Arbitrarily large number
+    double tMin = 0.0; // No limit on min
+    double kCFL = 1.0;
     
-    double uMax = 0.0f;
+    double uMax = 0.0;
     
     std::vector<MarkerParticle> markerParticles;
     
@@ -162,10 +160,6 @@ class Simulator
        return {addedViscosityX, addedViscosityY, addedViscosityZ};
     }
     
-    std::vector<double> traceParticle(double x, double y, double z, double t);
-    std::vector<double> getVelocity(double x, double y, double z);
-    double getInterpolatedValue(double x, double y, double z, int index);
-    
     // Trace a particle from point (x, y, z) for t time using RK2
     std::vector<double> traceParticle(double x, double y, double z, double t) {
        std::vector<double> V = getVelocity(x, y, z);
@@ -231,20 +225,59 @@ class Simulator
        return sum / totalWeight;
     }
 
+    void init()
+    {
+        for (int i = 0; i < 10; i++) {
+            for (int j = 0; j < 10; j++) {
+                for (int k = 0; k < 10; k++) {
+                    MarkerParticle newParticle({ .25f + .05f * i, .25f + .05f * j, .25f + .05f * k });
+                    markerParticles.push_back(newParticle);
+                }
+            }
+        }
+    }
+
   public:
+    Simulator(
+        double h,
+
+        double tMax,
+        double tMin,
+        double kCFL,
+
+        int xMin,
+        int xMax,
+        int yMin,
+        int yMax,
+        int zMin,
+        int zMax,
+
+        double g,
+
+        double deltaT,
+        double kinematicViscosity,
+
+        double density,
+
+        double pAtm
+    )
+    :   h(h),
+        tMax(tMax),
+        tMin(tMin),
+        kCFL(kCFL),
+        xMin(xMin),
+        xMax(xMax),
+        yMin(yMin),
+        yMax(yMax),
+        zMin(zMin),
+        zMax(zMax)
+    {
+        init();
+    }
+
     void update()
     {
-       // Not part of loop: init marker particles
-       for (int i = 0; i < 10; i++) {
-           for (int j = 0; j < 10; j++) {
-               for (int k = 0; k < 10; k++) {
-                   MarkerParticle newParticle({.25f + .05f * i, .25f + .05f * j, .25f + .05f * k});
-                   markerParticles.push_back(newParticle);
-               }
-           }
-       }
-    
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            double cellVelocity = sqrt(pow(cell.second.u[0], 2) + pow(cell.second.u[1], 2) + pow(cell.second.u[2], 2));
     
            if (cellVelocity > uMax)
@@ -255,12 +288,12 @@ class Simulator
     
        // TODO: fix pointer error or something
        // Dynamic Grid Update or Section 4.1 Step 2
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            cell.second.layer = -1;
        }
     
        // Update cells that currently have fluid in them
-       for (auto particle : markerParticles) {
+       for (auto& particle : markerParticles) {
            int particleCellX = int(particle.pos[0]);
            int particleCellY = int(particle.pos[1]);
            int particleCellZ = int(particle.pos[2]);
@@ -323,21 +356,27 @@ class Simulator
                            case 1:
                                grid[neighborKey].neighbor2 = &newCell;
                                grid[neighborKey].neighbor2Exists = true;
+                               break;
                            case 2:
                                grid[neighborKey].neighbor3 = &newCell;
                                grid[neighborKey].neighbor3Exists = true;
+                               break;
                            case 3:
                                grid[neighborKey].neighbor4 = &newCell;
                                grid[neighborKey].neighbor4Exists = true;
+                               break;
                            case 4:
                                grid[neighborKey].neighbor5 = &newCell;
                                grid[neighborKey].neighbor5Exists = true;
+                               break;
                            case 5:
                                grid[neighborKey].neighbor6 = &newCell;
                                grid[neighborKey].neighbor6Exists = true;
-                           case 7:
+                               break;
+                           case 6:
                                grid[neighborKey].neighbor7 = &newCell;
                                grid[neighborKey].neighbor7Exists = true;
+                               break;
                            
                            default:
                                break;
@@ -355,7 +394,7 @@ class Simulator
        // Create a buffer zone around the fluid
        // + 1 here might be problamatic depending on meaning of paper
        for (int i = 0; i < std::max(2, int(std::ceil(kCFL))) + 1; i++) {
-           for (auto cell : grid) {
+           for (auto& cell : grid) {
                if ((cell.second.cellType == "fluid" || cell.second.cellType == "air") && cell.second.layer == i - 1) {
                    for (int j = 0; j < 6; j++) {
                        int neighborX = cell.second.pos[0];
@@ -457,21 +496,27 @@ class Simulator
                                    case 1:
                                        grid[neighborKey].neighbor2 = NULL;
                                        grid[neighborKey].neighbor2Exists = false;
+                                       break;
                                    case 2:
                                        grid[neighborKey].neighbor3 = NULL;
                                        grid[neighborKey].neighbor3Exists = false;
+                                       break;
                                    case 3:
                                        grid[neighborKey].neighbor4 = NULL;
                                        grid[neighborKey].neighbor4Exists = false;
+                                       break;
                                    case 4:
                                        grid[neighborKey].neighbor5 = NULL;
                                        grid[neighborKey].neighbor5Exists = false;
+                                       break;
                                    case 5:
                                        grid[neighborKey].neighbor6 = NULL;
                                        grid[neighborKey].neighbor6Exists = false;
-                                   case 7:
+                                       break;
+                                   case 6:
                                        grid[neighborKey].neighbor7 = NULL;
                                        grid[neighborKey].neighbor7Exists = false;
+                                       break;
                                    
                                    default:
                                        break;
@@ -484,25 +529,25 @@ class Simulator
            }
        }
     
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            if (cell.second.layer == -1) {
                grid.erase(cell.first);
            }
        }
     
        // Apply convection with backwards particle trace or Section 4.1 Step 3a
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            std::vector<double> newParticlePos = traceParticle(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2], -deltaT);
            cell.second.temp = getVelocity(newParticlePos[0], newParticlePos[1], newParticlePos[2]);
        }
     
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            cell.second.u = cell.second.temp;
        }
        
        // Apply external forces or Section 4.1 Step 3b
        // Assuming that z is the up/down direction and that velocity components in air or solid celltypes but bordering fluids are to be affected
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            if (cell.second.cellType == "fluid") {
                cell.second.u[2] -= g;
            }
@@ -516,7 +561,7 @@ class Simulator
        }
        
        // Apply viscosity or Section 4.1 Step 3c
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            int x = cell.second.pos[0];
            int y = cell.second.pos[1];
            int z = cell.second.pos[2];
@@ -524,7 +569,7 @@ class Simulator
            cell.second.temp = calculateViscosity(x, y, z, deltaT, kinematicViscosity);
        }
     
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            cell.second.u[0] += cell.second.temp[0];
            cell.second.u[1] += cell.second.temp[1];
            cell.second.u[2] += cell.second.temp[2];
@@ -535,7 +580,7 @@ class Simulator
        Eigen::VectorXd B, P; // idk if it needs B(something)
     
        int i = 0;
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            if (cell.second.cellType == "fluid") {
                int nonSolidNeighbors = 0;
                int airNeighbors = 0;
@@ -618,14 +663,14 @@ class Simulator
        cg.compute(A);
        P = cg.solve(B);
     
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            if (cell.second.cellType == "fluid") {
                cell.second.p = P[cell.second.tempInt];
            }
        }
     
        //  Apply pressure or Section 4.1 Step 3e
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            if (cell.second.cellType == "fluid") {
                if (grid[hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])].cellType != "solid") {
                    cell.second.u[0] = cell.second.u[0] - deltaT / (density * h) * (
@@ -643,7 +688,7 @@ class Simulator
        }
     
        // Extrapolate fluid velocities into surrounding cells or Section 4.1 Step 3f
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            if (cell.second.cellType == "fluid") {
                cell.second.layer = 0;
            }
@@ -653,7 +698,7 @@ class Simulator
        }
     
        for (int i = 0; i < std::max(2, int(std::ceil(kCFL))) + 1; i++) {
-           for (auto cell : grid) {
+           for (auto& cell : grid) {
                if (cell.second.layer == -1) {
                    // Assuming neighbors means the six cells directly neighboring the current cell
                    int neighborCount = 0;
@@ -717,7 +762,7 @@ class Simulator
     
        // Set the velocities of solid cells or Section 4.1 Step 3g
        // Assuming boundary cells always only have one side exposed to air or fluid
-       for (auto cell : grid) {
+       for (auto& cell : grid) {
            if (cell.second.cellType == "solid") {
                if (grid[hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])].cellType != "solid" && cell.second.u[0] > 0) {
                    cell.second.u[0] = 0;
@@ -742,7 +787,7 @@ class Simulator
     
        // Move the marker particles through the velocity field or Section 4.1 Step 4
        // TODO: check for frame boundaries after update loop is implemented
-       for (auto particle : markerParticles) {
+       for (auto& particle : markerParticles) {
            particle.pos = traceParticle(particle.pos[0], particle.pos[1], particle.pos[2], deltaT);
        }
     }

@@ -1,10 +1,10 @@
 // TODO: Switch to GLM
 struct Cell {
-	double p;
+	double p = 0.0;
 	std::vector<double> u;
 	std::vector<int> pos;
 	std::string cellType; // fluid, air, or solid
-	int layer;
+	int layer = 0;
 
 	Cell* neighbor1 = nullptr; // (x + 1, y, z)
 	Cell* neighbor2 = nullptr; // (x, y + 1, z)
@@ -23,7 +23,7 @@ struct Cell {
 	bool neighbor7Exists = false;
 
 	std::vector<double> temp;
-	int tempInt; // For pressure solve
+	int tempInt = 0; // For pressure solve
 
 	Cell() {}
 

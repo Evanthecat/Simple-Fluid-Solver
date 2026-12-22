@@ -909,7 +909,12 @@ class Application
 			}
 		}
 
-		void destroyApplication()
+		Application()
+		{
+			init();
+			runUpdateLoop();
+		}
+		~Application()
 		{
 			check(vkDeviceWaitIdle(device), "Unable to wait for device to finish operations");
 			for (auto i = 0; i < maxFramesInFlight; i++) {
@@ -944,7 +949,4 @@ class Application
 int main(int argc, char* argv[])
 {
 	Application application{};
-	application.init();
-	application.runUpdateLoop();
-	application.destroyApplication();
 }
