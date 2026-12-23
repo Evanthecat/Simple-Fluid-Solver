@@ -150,7 +150,7 @@ class Application
 		glm::vec3 cameraRotation{ 0.0f, 0.0f, 0.0f };
 
 		// Simulator
-		Simulator* simulator = nullptr;
+		Simulator* simulator;
 	public:
 		void initInstance()
 		{
@@ -621,7 +621,7 @@ class Application
 
 		void initSimulator()
 		{
-			Simulator simulatorInstance = Simulator(
+			simulator = new Simulator(
 				1.0,
 				0.1,
 				0.0,
@@ -637,7 +637,6 @@ class Application
 				1.0,
 				1.0
 			);
-			simulator = &simulatorInstance;
 		}
 
 		void init()
@@ -653,6 +652,9 @@ class Application
 			initShader();
 			createPipeline();
 			initSimulator();
+
+			// TODO: Fix error with timesteps 0.1+ causing unexpected behavior
+			simulator->update(0.1);
 		}
 
 		void runUpdateLoop()
@@ -867,7 +869,7 @@ class Application
 					}
 				}
 
-				// Update simulator
+				// TODO: Update simulator (temp code since technically Vulkan always displays the LAST simulation update)
 
 				// Recreate swapchain on window resize
 				if (updateSwapchain)
@@ -942,6 +944,9 @@ class Application
 		}
 		~Application()
 		{
+			// Destroy simulator
+			delete simulator;
+
 			// Destroy Vulkan objects
 			check(vkDeviceWaitIdle(device), "Unable to wait for device to finish operations");
 			for (auto i = 0; i < maxFramesInFlight; i++) {
