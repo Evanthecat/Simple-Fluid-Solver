@@ -13,7 +13,7 @@ class Simulator
     
         double h = 1.0; // For now
     
-        double tMax = 99999999.0; // Arbitrarily large number
+        double tMax = 0.1; // TODO: Set to 0.1 to avoid error where cell velocity changes too much between when uMax is set (and the buffer region is allocated to the unordered map) and after the velocity changes due to pressure solve, gravity, etc.
         double tMin = 0.0; // No limit on min
         double kCFL = 1.0;
     
@@ -198,13 +198,16 @@ class Simulator
     
         // Trace a particle from point (x, y, z) for t time using RK2
         glm::vec3 traceParticle(double x, double y, double z, double t) {
+            std::cout << "trace " << x << " " << y << " " << z << " " << t << std::endl;
             glm::vec3 V = getVelocity(x, y, z);
-            V = getVelocity(x + 0.5 * t * V[0], y + 0.5 * t * V[1], y + 0.5 * t * V[2]);
+            std::cout << "trace 2 " << x + 0.5 * t * V[0] << " " << y + 0.5 * t * V[1] << " " << z + 0.5 * t * V[2] << std::endl;
+            V = getVelocity(x + 0.5 * t * V[0], y + 0.5 * t * V[1], z + 0.5 * t * V[2]);
             return {x + V[0] * t, y + V[1] * t, z + V[2] * t};
         }
     
         // Get the interpolated velocity at a point in space.
         glm::vec3 getVelocity(double x, double y, double z) {
+            std::cout << "vel point " << x << " " << y << " " << z << std::endl;
             glm::vec3 V;
             V[0] = getInterpolatedValue(x / h, y / h - 0.5, z / h - 0.5, 0);
             V[1] = getInterpolatedValue(x / h - 0.5, y / h, z / h - 0.5, 1);
@@ -217,6 +220,8 @@ class Simulator
             int j = static_cast<int>(floor(y));
             int k = static_cast<int>(floor(z));
     
+            std::cout << i << " " << j << " " << k << std::endl;
+            assert(grid.count(hashFunction(i, j, k)));
             Cell currentCell = grid[hashFunction(i, j, k)];
     
             // Assuming that currentCell exists
@@ -303,7 +308,6 @@ class Simulator
 
             double g,
 
-            double deltaT,
             double kinematicViscosity,
 
             double density,
@@ -336,7 +340,7 @@ class Simulator
                 }
             }
         
-            double deltaT = kCFL * h / abs(uMax);
+            double deltaT = std::min(std::max(kCFL * h / abs(uMax), tMin), tMax);
         
             // Dynamic Grid Update or Section 4.1 Step 2
             for (auto& cell : grid)
@@ -442,8 +446,8 @@ class Simulator
                         }
                     }
                 }
-                else if (true)
-                { // TODO: Later change to check if it's part of a solid object
+                else if (grid[cellKey].cellType != "solid")
+                {
                     grid[cellKey].cellType = "fluid";
                     grid[cellKey].layer = 0;
                 }
@@ -557,31 +561,31 @@ class Simulator
                                         switch (i)
                                         {
                                         case 0:
-                                            grid[neighborKey].neighbor1 = NULL;
+                                            grid[neighborKey].neighbor1 = nullptr;
                                             grid[neighborKey].neighbor1Exists = false;
                                             break;
                                         case 1:
-                                            grid[neighborKey].neighbor2 = NULL;
+                                            grid[neighborKey].neighbor2 = nullptr;
                                             grid[neighborKey].neighbor2Exists = false;
                                             break;
                                         case 2:
-                                            grid[neighborKey].neighbor3 = NULL;
+                                            grid[neighborKey].neighbor3 = nullptr;
                                             grid[neighborKey].neighbor3Exists = false;
                                             break;
                                         case 3:
-                                            grid[neighborKey].neighbor4 = NULL;
+                                            grid[neighborKey].neighbor4 = nullptr;
                                             grid[neighborKey].neighbor4Exists = false;
                                             break;
                                         case 4:
-                                            grid[neighborKey].neighbor5 = NULL;
+                                            grid[neighborKey].neighbor5 = nullptr;
                                             grid[neighborKey].neighbor5Exists = false;
                                             break;
                                         case 5:
-                                            grid[neighborKey].neighbor6 = NULL;
+                                            grid[neighborKey].neighbor6 = nullptr;
                                             grid[neighborKey].neighbor6Exists = false;
                                             break;
                                         case 6:
-                                            grid[neighborKey].neighbor7 = NULL;
+                                            grid[neighborKey].neighbor7 = nullptr;
                                             grid[neighborKey].neighbor7Exists = false;
                                             break;
                                    
@@ -607,13 +611,20 @@ class Simulator
             // Apply convection with backwards particle trace or Section 4.1 Step 3a
             for (auto& cell : grid)
             {
-                glm::vec3 newParticlePos = traceParticle(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2], -deltaT);
-                cell.second.temp = getVelocity(newParticlePos[0], newParticlePos[1], newParticlePos[2]);
+                if (cell.second.cellType == "fluid") // TODO: To me, this only makes since if we only update the cells that contain fluid, but it does not specify this directly
+                {
+                    // TODO: Fix mismatch between real location and cell indexes
+                    glm::vec3 newParticlePos = traceParticle(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2], -deltaT);
+                    cell.second.temp = getVelocity(newParticlePos[0], newParticlePos[1], newParticlePos[2]);
+                }
             }
     
             for (auto& cell : grid)
             {
-                cell.second.u = cell.second.temp;
+                if (cell.second.cellType == "fluid")
+                {
+                    cell.second.u = cell.second.temp;
+                }
             }
        
             // Apply external forces or Section 4.1 Step 3b
@@ -622,14 +633,14 @@ class Simulator
             {
                 if (cell.second.cellType == "fluid")
                 {
-                    cell.second.u[2] -= g;
+                    cell.second.u[2] -= g * deltaT;
                 }
                 else {
                     int neighborKey = hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1);
     
                     if (grid.count(neighborKey) && grid[neighborKey].cellType == "fluid")
                     {
-                        cell.second.u[2] -= g;
+                        cell.second.u[2] -= g * deltaT;
                     }
                 }
             }
@@ -781,6 +792,7 @@ class Simulator
             }
         
             //  Apply pressure or Section 4.1 Step 3e
+            // TODO: Maybe abstract pressure divergence
             for (auto& cell : grid)
             {
                 if (cell.second.cellType == "fluid")
@@ -815,7 +827,8 @@ class Simulator
                 }
             }
         
-            for (int i = 0; i < std::max(2, int(std::ceil(kCFL))) + 1; i++)
+            // Assuming "to" means inclusive
+            for (int i = 1; i <= std::max(2, int(std::ceil(kCFL))) + 1; i++)
             {
                 for (auto& cell : grid)
                 {
@@ -856,7 +869,7 @@ class Simulator
                                     break;
                             }
     
-                            if (grid[hashFunction(neighborX, neighborY, neighborZ)].layer == i - 1)
+                            if (grid.count(hashFunction(neighborX, neighborY, neighborZ)) && grid[hashFunction(neighborX, neighborY, neighborZ)].layer == i - 1)
                             {
                                 neighborCount++;
                            
@@ -868,15 +881,15 @@ class Simulator
     
                         if (neighborCount > 0)
                         {
-                            if (grid[hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])].cellType != "fluid")
+                            if (!grid.count(hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])) || grid[hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])].cellType != "fluid")
                             {
                                 cell.second.u[0] = totalNeighborVelocity[0] / neighborCount;
                             }
-                            if (grid[hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])].cellType != "fluid")
+                            if (!grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])) || grid[hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])].cellType != "fluid")
                             {
                                 cell.second.u[1] = totalNeighborVelocity[1] / neighborCount;
                             }
-                            if (grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)].cellType != "fluid")
+                            if (!grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)) || grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)].cellType != "fluid")
                             {
                                 cell.second.u[2] = totalNeighborVelocity[2] / neighborCount;
                             }
@@ -893,27 +906,28 @@ class Simulator
             {
                 if (cell.second.cellType == "solid")
                 {
-                    if (grid[hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])].cellType != "solid" && cell.second.u[0] > 0)
+                    // TODO: Test fix: cells that do not yet exist are left unchanged
+                    if (grid.count(hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])) && grid[hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])].cellType != "solid" && cell.second.u[0] > 0)
                     {
                         cell.second.u[0] = 0;
                     }
-                    else if (grid[hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])].cellType != "solid" && cell.second.u[1] > 0)
+                    else if (grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])) && grid[hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])].cellType != "solid" && cell.second.u[1] > 0)
                     {
                         cell.second.u[1] = 0;
                     }
-                    else if (grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)].cellType != "solid" && cell.second.u[2] > 0)
+                    else if (grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)) && grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)].cellType != "solid" && cell.second.u[2] > 0)
                     {
                         cell.second.u[2] = 0;
                     }
-                    else if (grid[hashFunction(cell.second.pos[0] + 1, cell.second.pos[1], cell.second.pos[2])].cellType != "solid" && grid[hashFunction(cell.second.pos[0] + 1, cell.second.pos[1], cell.second.pos[2])].u[0] < 0)
+                    else if (grid.count(hashFunction(cell.second.pos[0] + 1, cell.second.pos[1], cell.second.pos[2])) && grid[hashFunction(cell.second.pos[0] + 1, cell.second.pos[1], cell.second.pos[2])].cellType != "solid" && grid[hashFunction(cell.second.pos[0] + 1, cell.second.pos[1], cell.second.pos[2])].u[0] < 0)
                     {
                         grid[hashFunction(cell.second.pos[0] + 1, cell.second.pos[1], cell.second.pos[2])].u[1] = 0;
                     }
-                    else if (grid[hashFunction(cell.second.pos[0], cell.second.pos[1] + 1, cell.second.pos[2])].cellType != "solid" && grid[hashFunction(cell.second.pos[0], cell.second.pos[1] + 1, cell.second.pos[2])].u[1] < 0)
+                    else if (grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1] + 1, cell.second.pos[2])) && grid[hashFunction(cell.second.pos[0], cell.second.pos[1] + 1, cell.second.pos[2])].cellType != "solid" && grid[hashFunction(cell.second.pos[0], cell.second.pos[1] + 1, cell.second.pos[2])].u[1] < 0)
                     {
                         grid[hashFunction(cell.second.pos[0], cell.second.pos[1] + 1, cell.second.pos[2])].u[1] = 0;
                     }
-                    else if (grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] + 1)].cellType != "solid" && grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] + 1)].u[2] < 0)
+                    else if (grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] + 1)) && grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] + 1)].cellType != "solid" && grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] + 1)].u[2] < 0)
                     {
                         grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] + 1)].u[1] = 0;
                     }
@@ -924,6 +938,7 @@ class Simulator
             // TODO: check for frame boundaries after update loop is implemented
             for (auto& particle : markerParticles)
             {
+                std::cout << "particle" << std::endl;
                 particle.pos = traceParticle(particle.pos[0], particle.pos[1], particle.pos[2], deltaT);
             }
         }

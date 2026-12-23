@@ -623,7 +623,7 @@ class Application
 		{
 			Simulator simulatorInstance = Simulator(
 				1.0,
-				99999999.0,
+				0.1,
 				0.0,
 				1.0,
 				-99999999,
@@ -633,7 +633,6 @@ class Application
 				-99999999,
 				99999999,
 				9.81,
-				0.1,
 				0.0,
 				1.0,
 				1.0
@@ -867,6 +866,8 @@ class Application
 						updateSwapchain = true;
 					}
 				}
+
+				// Update simulator
 
 				// Recreate swapchain on window resize
 				if (updateSwapchain)
