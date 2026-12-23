@@ -11,16 +11,18 @@
 #include <vma/vk_mem_alloc.h>
 #define GLM_FORCE_RADIANS
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
-#include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <slang/slang.h>
 #include <slang/slang-com-ptr.h>
 
+#include "simulator.h"
+
 struct ShaderData
 {
 	glm::mat4 projection;
 	glm::mat4 view;
+	glm::mat4 rotation;
 } shaderData{};
 struct ShaderDataBuffer
 {
@@ -28,12 +30,6 @@ struct ShaderDataBuffer
 	VmaAllocationInfo allocationInfo{};
 	VkBuffer buffer{ VK_NULL_HANDLE };
 	VkDeviceAddress deviceAddress{};
-};
-
-// TODO: Put this here for now, but might change it for compatibility with simulation stuff
-struct Vertex
-{
-	glm::vec3 pos;
 };
 
 class Application
@@ -136,7 +132,7 @@ class Application
 
 		// Command pool objects
 		VkCommandPool commandPool{ VK_NULL_HANDLE };
-		std::array<VkCommandBuffer, maxFramesInFlight> commandBuffers;
+		std::array<VkCommandBuffer, maxFramesInFlight> commandBuffers{};
 
 		// Shader
 		Slang::ComPtr<slang::IGlobalSession> slangGlobalSession;
@@ -151,6 +147,10 @@ class Application
 		uint32_t imageIndex{ 0 };
 
 		glm::vec3 cameraPosition{ 0.0f, 0.0f, -6.0f };
+		glm::vec3 cameraRotation{ 0.0f, 0.0f, 0.0f };
+
+		// Simulator
+		Simulator* simulator = nullptr;
 	public:
 		void initInstance()
 		{
@@ -398,13 +398,13 @@ class Application
 			// TODO: Use solver to allocate points
 			// TODO: Placeholder code for vertex buffer
 			// Also added vBuffer and vBufferAllocation to shared variables
-			std::vector<Vertex> vertices{};
+			std::vector<MarkerParticle> vertices{};
 
 			for (int i = 0; i < 10; i++)
 			{
 				for (int j = 0; j < 10; j++)
 				{
-					Vertex v
+					MarkerParticle v
 					{
 						.pos = { static_cast<float>(i), static_cast<float>(j), 0.0f }
 					};
@@ -412,7 +412,7 @@ class Application
 				}
 			}
 
-			VkDeviceSize vBufferSize{ sizeof(Vertex) * vertices.size() };
+			VkDeviceSize vBufferSize{ sizeof(MarkerParticle) * vertices.size() };
 			VkBufferCreateInfo bufferInfo
 			{
 				.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
@@ -537,7 +537,7 @@ class Application
 				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = shaderModule, .pName = "main" },
 				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = shaderModule, .pName = "main" }
 			};
-			VkVertexInputBindingDescription vertexBinding{ .binding = 0, .stride = sizeof(Vertex), .inputRate = VK_VERTEX_INPUT_RATE_VERTEX };
+			VkVertexInputBindingDescription vertexBinding{ .binding = 0, .stride = sizeof(MarkerParticle), .inputRate = VK_VERTEX_INPUT_RATE_VERTEX };
 			std::vector<VkVertexInputAttributeDescription> vertexAttributes // TODO: Keep as vector in case I add more attributes later
 			{
 				{ .location = 0, .binding = 0, .format = VK_FORMAT_R32G32B32_SFLOAT }
@@ -619,6 +619,28 @@ class Application
 			check(vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline), "Unable to create graphics pipeline");
 		}
 
+		void initSimulator()
+		{
+			Simulator simulatorInstance = Simulator(
+				1.0,
+				99999999.0,
+				0.0,
+				1.0,
+				-99999999,
+				99999999,
+				-99999999,
+				99999999,
+				-99999999,
+				99999999,
+				9.81,
+				0.1,
+				0.0,
+				1.0,
+				1.0
+			);
+			simulator = &simulatorInstance;
+		}
+
 		void init()
 		{
 			initInstance();
@@ -631,6 +653,7 @@ class Application
 			initCommandPool();
 			initShader();
 			createPipeline();
+			initSimulator();
 		}
 
 		void runUpdateLoop()
@@ -648,6 +671,7 @@ class Application
 				// Update shader data
 				shaderData.projection = glm::perspective(glm::radians(45.0f), (float)windowSize.x / (float)windowSize.y, 0.1f, 32.0f);
 				shaderData.view = glm::translate(glm::mat4(1.0f), cameraPosition);
+				shaderData.rotation = glm::mat4_cast(glm::quat(cameraRotation));
 				memcpy(shaderDataBuffers[frameIndex].allocationInfo.pMappedData, &shaderData, sizeof(ShaderData));
 
 				// Build command buffer
@@ -828,10 +852,10 @@ class Application
 						quit = true;
 						break;
 					}
-					// TODO: Add controls later
+					// TODO: Add relative quaternian rotation to camera rotation
 					if (event.type == SDL_EVENT_MOUSE_MOTION) {
 						if (event.button.button == SDL_BUTTON_LEFT) {
-							// TODO
+							cameraRotation.y += (float)event.motion.xrel * elapsedTime;
 						}
 					}
 					if (event.type == SDL_EVENT_MOUSE_WHEEL) {
@@ -913,9 +937,11 @@ class Application
 		{
 			init();
 			runUpdateLoop();
+
 		}
 		~Application()
 		{
+			// Destroy Vulkan objects
 			check(vkDeviceWaitIdle(device), "Unable to wait for device to finish operations");
 			for (auto i = 0; i < maxFramesInFlight; i++) {
 				vkDestroyFence(device, fences[i], nullptr);
