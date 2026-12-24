@@ -652,9 +652,6 @@ class Application
 			initShader();
 			createPipeline();
 			initSimulator();
-
-			// TODO: Fix error with timesteps 0.1+ causing unexpected behavior
-			simulator->update(0.1);
 		}
 
 		void runUpdateLoop()
@@ -870,6 +867,8 @@ class Application
 				}
 
 				// TODO: Update simulator (temp code since technically Vulkan always displays the LAST simulation update)
+				// TODO: This also causes extreme lag, so fix that too
+				simulator->update(0.001);
 
 				// Recreate swapchain on window resize
 				if (updateSwapchain)

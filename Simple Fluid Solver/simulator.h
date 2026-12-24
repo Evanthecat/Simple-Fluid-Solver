@@ -360,7 +360,7 @@ class Simulator
                 }
             }
 
-            double deltaT = std::min(std::max(kCFL * h / abs(uMax), tMin), tMax);
+            deltaT = std::min(std::max(kCFL * h / abs(uMax), tMin), tMax);
         }
 
         void updateGrid()
@@ -695,6 +695,7 @@ class Simulator
             }
 
             // TODO: Find number of fluid cells; could be optimized by doing this step in a previous operation.
+            fluidCellCount = 0;
             for (auto& cell : grid)
             {
                 if (cell.second.cellType == "fluid")
