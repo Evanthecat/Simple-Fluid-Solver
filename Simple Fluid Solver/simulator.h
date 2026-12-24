@@ -10,7 +10,8 @@ class Simulator
     public:
         // Equation 11 or Section 4.1 Step 1
         // Simulation data
-        std::unordered_map<int, Cell> grid;
+        // TODO: Put hash function as input to hash map
+        ska::flat_hash_map<int, std::unique_ptr<Cell>> grid;
     
         std::vector<MarkerParticle> markerParticles;
 
@@ -18,19 +19,19 @@ class Simulator
         double h = 1.0; // For now
     
         double tMax = 0.1; // TODO: Set to 0.1 to avoid error where cell velocity changes too much between when uMax is set (and the buffer region is allocated to the unordered map) and after the velocity changes due to pressure solve, gravity, etc.
-        double tMin = 0.0; // No limit on min
+        double tMin = 0.001;
 
         double kCFL = 1.0;
     
         double uMax = 0.0;
    
     
-        int xMin = -99999999; // Arbitrarily large limits
-        int xMax = 99999999;
-        int yMin = -99999999;
-        int yMax = 99999999;
-        int zMin = -99999999;
-        int zMax = 99999999;
+        int xMin = -5; // Arbitrarily large limits
+        int xMax = 5;
+        int yMin = -5;
+        int yMax = 5;
+        int zMin = -5;
+        int zMax = 5;
     
         double g = 9.81;
     
@@ -54,149 +55,149 @@ class Simulator
     
         // Assuming z is up/down
         glm::vec3 calculateViscosity(int x, int y, int z, double deltaT, double kinematicViscosity) {
-            bool currentIsFluid = grid[hashFunction(x, y, z)].cellType == "fluid";
+            bool currentIsFluid = grid[hashFunction(x, y, z)]->cellType == "fluid";
             double sumX = 0.0;
     
             // TODO: Optimize this later and compact it
             // Calculate Laplacian
             if (grid.count(hashFunction(x + 1, y, z)))
             {
-                if (currentIsFluid || grid[hashFunction(x + 1, y, z)].cellType == "fluid")
+                if (currentIsFluid || grid[hashFunction(x + 1, y, z)]->cellType == "fluid")
                 {
-                    sumX += grid[hashFunction(x + 1, y, z)].u[0];
+                    sumX += grid[hashFunction(x + 1, y, z)]->u.x;
                 }
             }
             if (grid.count(hashFunction(x - 1, y, z)))
             {
-                if (grid[hashFunction(x - 1, y, z)].cellType == "fluid" || grid.count(hashFunction(x - 2, y, z)) && grid[hashFunction(x - 2, y, z)].cellType == "fluid")
+                if (grid[hashFunction(x - 1, y, z)]->cellType == "fluid" || grid.count(hashFunction(x - 2, y, z)) && grid[hashFunction(x - 2, y, z)]->cellType == "fluid")
                 {
-                    sumX += grid[hashFunction(x - 1, y, z)].u[0];
+                    sumX += grid[hashFunction(x - 1, y, z)]->u.x;
                 }
             }
             if (grid.count(hashFunction(x, y + 1, z)))
             {
-                if (grid[hashFunction(x, y + 1, z)].cellType == "fluid" || grid.count(hashFunction(x - 1, y + 1, z)) && grid[hashFunction(x - 1, y + 1, z)].cellType == "fluid")
+                if (grid[hashFunction(x, y + 1, z)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y + 1, z)) && grid[hashFunction(x - 1, y + 1, z)]->cellType == "fluid")
                 {
-                    sumX += grid[hashFunction(x, y + 1, z)].u[0];
+                    sumX += grid[hashFunction(x, y + 1, z)]->u.x;
                 }
             }
             if (grid.count(hashFunction(x, y - 1, z)))
             {
-                if (grid[hashFunction(x, y - 1, z)].cellType == "fluid" || grid.count(hashFunction(x - 1, y - 1, z)) && grid[hashFunction(x - 1, y - 1, z)].cellType == "fluid")
+                if (grid[hashFunction(x, y - 1, z)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y - 1, z)) && grid[hashFunction(x - 1, y - 1, z)]->cellType == "fluid")
                 {
-                    sumX += grid[hashFunction(x, y - 1, z)].u[0];
+                    sumX += grid[hashFunction(x, y - 1, z)]->u.x;
                 }
             }
             if (grid.count(hashFunction(x, y, z + 1)))
             {
-                if (grid[hashFunction(x, y, z + 1)].cellType == "fluid" || grid.count(hashFunction(x - 1, y, z + 1)) && grid[hashFunction(x - 1, y, z + 1)].cellType == "fluid")
+                if (grid[hashFunction(x, y, z + 1)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y, z + 1)) && grid[hashFunction(x - 1, y, z + 1)]->cellType == "fluid")
                 {
-                    sumX += grid[hashFunction(x, y, z + 1)].u[0];
+                    sumX += grid[hashFunction(x, y, z + 1)]->u.x;
                 }
             }
             if (grid.count(hashFunction(x, y, z - 1)))
             {
-                if (grid[hashFunction(x, y, z - 1)].cellType == "fluid" || grid.count(hashFunction(x - 1, y, z - 1)) && grid[hashFunction(x - 1, y, z - 1)].cellType == "fluid")
+                if (grid[hashFunction(x, y, z - 1)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y, z - 1)) && grid[hashFunction(x - 1, y, z - 1)]->cellType == "fluid")
                 {
-                    sumX += grid[hashFunction(x, y, z - 1)].u[0];
+                    sumX += grid[hashFunction(x, y, z - 1)]->u.x;
                 }
             }
     
-            sumX -= 6 * grid[hashFunction(x, y, z)].u[0];
+            sumX -= 6 * grid[hashFunction(x, y, z)]->u.x;
     
             double sumY = 0.0;
     
             if (grid.count(hashFunction(x, y + 1, z)))
             {
-                if (currentIsFluid || grid[hashFunction(x, y + 1, z)].cellType == "fluid")
+                if (currentIsFluid || grid[hashFunction(x, y + 1, z)]->cellType == "fluid")
                 {
-                    sumY += grid[hashFunction(x, y + 1, z)].u[1];
+                    sumY += grid[hashFunction(x, y + 1, z)]->u.y;
                 }
             }
             if (grid.count(hashFunction(x, y - 1, z)))
             {
-                if (grid[hashFunction(x, y - 1, z)].cellType == "fluid" || grid.count(hashFunction(x, y - 2, z)) && grid[hashFunction(x, y - 2, z)].cellType == "fluid")
+                if (grid[hashFunction(x, y - 1, z)]->cellType == "fluid" || grid.count(hashFunction(x, y - 2, z)) && grid[hashFunction(x, y - 2, z)]->cellType == "fluid")
                 {
-                    sumY += grid[hashFunction(x, y - 1, z)].u[1];
+                    sumY += grid[hashFunction(x, y - 1, z)]->u.y;
                 }
             }
             if (grid.count(hashFunction(x + 1, y, z)))
             {
-                if (grid[hashFunction(x + 1, y, z)].cellType == "fluid" || grid.count(hashFunction(x + 1, y - 1, z)) && grid[hashFunction(x + 1, y - 1, z)].cellType == "fluid")
+                if (grid[hashFunction(x + 1, y, z)]->cellType == "fluid" || grid.count(hashFunction(x + 1, y - 1, z)) && grid[hashFunction(x + 1, y - 1, z)]->cellType == "fluid")
                 {
-                    sumY += grid[hashFunction(x + 1, y, z)].u[1];
+                    sumY += grid[hashFunction(x + 1, y, z)]->u.y;
                 }
             }
             if (grid.count(hashFunction(x - 1, y, z)))
             {
-                if (grid[hashFunction(x - 1, y, z)].cellType == "fluid" || grid.count(hashFunction(x - 1, y - 1, z)) && grid[hashFunction(x - 1, y - 1, z)].cellType == "fluid")
+                if (grid[hashFunction(x - 1, y, z)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y - 1, z)) && grid[hashFunction(x - 1, y - 1, z)]->cellType == "fluid")
                 {
-                    sumY += grid[hashFunction(x - 1, y, z)].u[1];
+                    sumY += grid[hashFunction(x - 1, y, z)]->u.y;
                 }
             }
             if (grid.count(hashFunction(x, y, z + 1)))
             {
-                if (grid[hashFunction(x, y, z + 1)].cellType == "fluid" || grid.count(hashFunction(x, y - 1, z + 1)) && grid[hashFunction(x, y - 1, z + 1)].cellType == "fluid")
+                if (grid[hashFunction(x, y, z + 1)]->cellType == "fluid" || grid.count(hashFunction(x, y - 1, z + 1)) && grid[hashFunction(x, y - 1, z + 1)]->cellType == "fluid")
                 {
-                    sumY += grid[hashFunction(x, y, z + 1)].u[1];
+                    sumY += grid[hashFunction(x, y, z + 1)]->u.y;
                 }
             }
             if (grid.count(hashFunction(x, y, z - 1)))
             {
-                if (grid[hashFunction(x, y, z - 1)].cellType == "fluid" || grid.count(hashFunction(x, y - 1, z - 1)) && grid[hashFunction(x, y - 1, z - 1)].cellType == "fluid")
+                if (grid[hashFunction(x, y, z - 1)]->cellType == "fluid" || grid.count(hashFunction(x, y - 1, z - 1)) && grid[hashFunction(x, y - 1, z - 1)]->cellType == "fluid")
                 {
-                    sumY += grid[hashFunction(x, y, z - 1)].u[1];
+                    sumY += grid[hashFunction(x, y, z - 1)]->u.y;
                 }
             }
     
-            sumY -= 6 * grid[hashFunction(x, y, z)].u[1];
+            sumY -= 6 * grid[hashFunction(x, y, z)]->u.y;
     
             double sumZ = 0.0;
     
             if (grid.count(hashFunction(x, y, z + 1)))
             {
-                if (currentIsFluid || grid[hashFunction(x, y, z + 1)].cellType == "fluid")
+                if (currentIsFluid || grid[hashFunction(x, y, z + 1)]->cellType == "fluid")
                 {
-                    sumZ += grid[hashFunction(x, y, z + 1)].u[2];
+                    sumZ += grid[hashFunction(x, y, z + 1)]->u.z;
                 }
             }
             if (grid.count(hashFunction(x, y, z - 1)))
             {
-                if (grid[hashFunction(x, y, z - 1)].cellType == "fluid" || grid.count(hashFunction(x, y, z - 2)) && grid[hashFunction(x, y, z - 2)].cellType == "fluid")
+                if (grid[hashFunction(x, y, z - 1)]->cellType == "fluid" || grid.count(hashFunction(x, y, z - 2)) && grid[hashFunction(x, y, z - 2)]->cellType == "fluid")
                 {
-                    sumZ += grid[hashFunction(x, y, z - 1)].u[2];
+                    sumZ += grid[hashFunction(x, y, z - 1)]->u.z;
                 }
             }
             if (grid.count(hashFunction(x + 1, y, z)))
             {
-                if (grid[hashFunction(x + 1, y, z)].cellType == "fluid" || grid.count(hashFunction(x + 1, y, z - 1)) && grid[hashFunction(x + 1, y, z - 1)].cellType == "fluid")
+                if (grid[hashFunction(x + 1, y, z)]->cellType == "fluid" || grid.count(hashFunction(x + 1, y, z - 1)) && grid[hashFunction(x + 1, y, z - 1)]->cellType == "fluid")
                 {
-                    sumZ += grid[hashFunction(x + 1, y, z)].u[2];
+                    sumZ += grid[hashFunction(x + 1, y, z)]->u.z;
                 }
             }
             if (grid.count(hashFunction(x - 1, y, z)))
             {
-                if (grid[hashFunction(x - 1, y, z)].cellType == "fluid" || grid.count(hashFunction(x - 1, y, z - 1)) && grid[hashFunction(x - 1, y, z - 1)].cellType == "fluid")
+                if (grid[hashFunction(x - 1, y, z)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y, z - 1)) && grid[hashFunction(x - 1, y, z - 1)]->cellType == "fluid")
                 {
-                    sumZ += grid[hashFunction(x - 1, y, z)].u[2];
+                    sumZ += grid[hashFunction(x - 1, y, z)]->u.z;
                 }
             }
             if (grid.count(hashFunction(x, y + 1, z)))
             {
-                if (grid[hashFunction(x, y + 1, z)].cellType == "fluid" || grid.count(hashFunction(x, y + 1, z - 1)) && grid[hashFunction(x, y + 1, z - 1)].cellType == "fluid")
+                if (grid[hashFunction(x, y + 1, z)]->cellType == "fluid" || grid.count(hashFunction(x, y + 1, z - 1)) && grid[hashFunction(x, y + 1, z - 1)]->cellType == "fluid")
                 {
-                    sumZ += grid[hashFunction(x, y + 1, z)].u[2];
+                    sumZ += grid[hashFunction(x, y + 1, z)]->u.z;
                 }
             }
             if (grid.count(hashFunction(x, y - 1, z)))
             {
-                if (grid[hashFunction(x, y - 1, z)].cellType == "fluid" || grid.count(hashFunction(x, y - 1, z - 1)) && grid[hashFunction(x, y - 1, z - 1)].cellType == "fluid")
+                if (grid[hashFunction(x, y - 1, z)]->cellType == "fluid" || grid.count(hashFunction(x, y - 1, z - 1)) && grid[hashFunction(x, y - 1, z - 1)]->cellType == "fluid")
                 {
-                    sumZ += grid[hashFunction(x, y - 1, z)].u[2];
+                    sumZ += grid[hashFunction(x, y - 1, z)]->u.z;
                 }
             }
     
-            sumZ -= 6 * grid[hashFunction(x, y, z)].u[2];
+            sumZ -= 6 * grid[hashFunction(x, y, z)]->u.z;
     
             // Calculate added viscosity
             double addedViscosityX = deltaT * kinematicViscosity * sumX;
@@ -209,16 +210,16 @@ class Simulator
         // Trace a particle from point (x, y, z) for t time using RK2
         glm::vec3 traceParticle(double x, double y, double z, double t) {
             glm::vec3 V = getVelocity(x, y, z);
-            V = getVelocity(x + 0.5 * t * V[0], y + 0.5 * t * V[1], z + 0.5 * t * V[2]);
-            return {x + V[0] * t, y + V[1] * t, z + V[2] * t};
+            V = getVelocity(x + 0.5 * t * V.x, y + 0.5 * t * V.y, z + 0.5 * t * V.z);
+            return {x + V.x * t, y + V.y * t, z + V.z * t};
         }
     
         // Get the interpolated velocity at a point in space.
         glm::vec3 getVelocity(double x, double y, double z) {
             glm::vec3 V;
-            V[0] = getInterpolatedValue(x / h, y / h - 0.5, z / h - 0.5, 0);
-            V[1] = getInterpolatedValue(x / h - 0.5, y / h, z / h - 0.5, 1);
-            V[2] = getInterpolatedValue(x / h - 0.5, y / h - 0.5, z / h, 2);
+            V.x = getInterpolatedValue(x / h, y / h - 0.5, z / h - 0.5, 0);
+            V.y = getInterpolatedValue(x / h - 0.5, y / h, z / h - 0.5, 1);
+            V.z = getInterpolatedValue(x / h - 0.5, y / h - 0.5, z / h, 2);
             return V;
         }
     
@@ -227,53 +228,98 @@ class Simulator
             int j = static_cast<int>(floor(y));
             int k = static_cast<int>(floor(z));
     
-            assert(grid.count(hashFunction(i, j, k)));
-            Cell currentCell = grid[hashFunction(i, j, k)];
-    
-            // Assuming that currentCell exists
-            double sum = (i + 1 - x) * (j + 1 - y) * (k + 1 - z) * currentCell.u[index];
-            double totalWeight = (i + 1 - x) * (j + 1 - y) * (k + 1 - z);
-    
-            if (currentCell.neighbor1Exists)
+            double sum = 0.0;
+            double totalWeight = 0.0; // TODO: Maybe check later on because this could result in a divide by zero error
+
+            if (grid.count(hashFunction(i, j, k)))
             {
-                sum += (x - i) * (j + 1 - y) * (k + 1 - z) * currentCell.neighbor1 -> u[index];
-                totalWeight += (x - i) * (j + 1 - y) * (k + 1 - z);
+                sum += (i + 1 - x) * (j + 1 - y) * (k + 1 - z) * grid[hashFunction(i, j, k)]->u[index];
+                totalWeight += (i + 1 - x) * (j + 1 - y) * (k + 1 - z);
+
+                if (grid[hashFunction(i, j, k)]->neighbor1Exists)
+                {
+                    sum += (x - i) * (j + 1 - y) * (k + 1 - z) * grid[hashFunction(i, j, k)]->neighbor1->u[index];
+                    totalWeight += (x - i) * (j + 1 - y) * (k + 1 - z);
+                }
+
+                if (grid[hashFunction(i, j, k)]->neighbor2Exists)
+                {
+                    sum += (i + 1 - x) * (y - j) * (k + 1 - z) * grid[hashFunction(i, j, k)]->neighbor2->u[index];
+                    totalWeight += (i + 1 - x) * (y - j) * (k + 1 - z);
+                }
+
+                if (grid[hashFunction(i, j, k)]->neighbor3Exists)
+                {
+                    sum += (x - i) * (y - j) * (k + 1 - z) * grid[hashFunction(i, j, k)]->neighbor3->u[index];
+                    totalWeight += (x - i) * (y - j) * (k + 1 - z);
+                }
+
+                if (grid[hashFunction(i, j, k)]->neighbor4Exists)
+                {
+                    sum += (i + 1 - x) * (j + 1 - y) * (z - k) * grid[hashFunction(i, j, k)]->neighbor4->u[index];
+                    totalWeight += (i + 1 - x) * (j + 1 - y) * (z - k);
+                }
+
+                if (grid[hashFunction(i, j, k)]->neighbor5Exists)
+                {
+                    sum += (x - i) * (j + 1 - y) * (z - k) * grid[hashFunction(i, j, k)]->neighbor5->u[index];
+                    totalWeight += (x - i) * (j + 1 - y) * (z - k);
+                }
+
+                if (grid[hashFunction(i, j, k)]->neighbor6Exists)
+                {
+                    sum += (i + 1 - x) * (y - j) * (z - k) * grid[hashFunction(i, j, k)]->neighbor6->u[index];
+                    totalWeight += (i + 1 - x) * (y - j) * (z - k);
+                }
+
+                if (grid[hashFunction(i, j, k)]->neighbor7Exists)
+                {
+                    sum += (x - i) * (y - j) * (z - k) * grid[hashFunction(i, j, k)]->neighbor7->u[index];
+                    totalWeight += (x - i) * (y - j) * (z - k);
+                }
             }
-    
-            if (currentCell.neighbor2Exists)
-            {
-                sum += (i + 1 - x) * (y - j) * (k + 1 - z) * currentCell.neighbor2 -> u[index];
-                totalWeight += (i + 1 - x) * (y - j) * (k + 1 - z);
-            }
-    
-            if (currentCell.neighbor3Exists)
-            {
-                sum += (x - i) * (y - j) * (k + 1 - z) * currentCell.neighbor3 -> u[index];
-                totalWeight += (x - i) * (y - j) * (k + 1 - z);
-            }
-    
-            if (currentCell.neighbor4Exists)
-            {
-                sum += (i + 1 - x) * (j + 1 - y) * (z - k) * currentCell.neighbor4 -> u[index];
-                totalWeight += (i + 1 - x) * (j + 1 - y) * (z - k);
-            }
-    
-            if (currentCell.neighbor5Exists)
-            {
-                sum += (x - i) * (j + 1 - y) * (z - k) * currentCell.neighbor5 -> u[index];
-                totalWeight += (x - i) * (j + 1 - y) * (z - k);
-            }
-    
-            if (currentCell.neighbor6Exists)
-            {
-                sum += (i + 1 - x) * (y - j) * (z - k) * currentCell.neighbor6 -> u[index];
-                totalWeight += (i + 1 - x) * (y - j) * (z - k);
-            }
-    
-            if (currentCell.neighbor7Exists)
-            {
-                sum += (x - i) * (y - j) * (z - k) * currentCell.neighbor7 -> u[index];
-                totalWeight += (x - i) * (y - j) * (z - k);
+            else {
+                if (grid.count(hashFunction(i + 1, j, k)))
+                {
+                    sum += (x - i) * (j + 1 - y) * (k + 1 - z) * grid[hashFunction(i + 1, j, k)]->u[index];
+                    totalWeight += (x - i) * (j + 1 - y) * (k + 1 - z);
+                }
+
+                if (grid.count(hashFunction(i, j + 1, k)))
+                {
+                    sum += (i + 1 - x) * (y - j) * (k + 1 - z) * grid[hashFunction(i, j + 1, k)]->u[index];
+                    totalWeight += (i + 1 - x) * (y - j) * (k + 1 - z);
+                }
+
+                if (grid.count(hashFunction(i + 1, j + 1, k)))
+                {
+                    sum += (x - i) * (y - j) * (k + 1 - z) * grid[hashFunction(i + 1, j + 1, k)]->u[index];
+                    totalWeight += (x - i) * (y - j) * (k + 1 - z);
+                }
+
+                if (grid.count(hashFunction(i, j, k + 1)))
+                {
+                    sum += (i + 1 - x) * (j + 1 - y) * (z - k) * grid[hashFunction(i, j, k + 1)]->u[index];
+                    totalWeight += (i + 1 - x) * (j + 1 - y) * (z - k);
+                }
+
+                if (grid.count(hashFunction(i + 1, j, k + 1)))
+                {
+                    sum += (x - i) * (j + 1 - y) * (z - k) * grid[hashFunction(i + 1, j, k + 1)]->u[index];
+                    totalWeight += (x - i) * (j + 1 - y) * (z - k);
+                }
+
+                if (grid.count(hashFunction(i, j + 1, k + 1)))
+                {
+                    sum += (i + 1 - x) * (y - j) * (z - k) * grid[hashFunction(i, j + 1, k + 1)]->u[index];
+                    totalWeight += (i + 1 - x) * (y - j) * (z - k);
+                }
+
+                if (grid.count(hashFunction(i + 1, j + 1, k + 1)))
+                {
+                    sum += (x - i) * (y - j) * (z - k) * grid[hashFunction(i + 1, j + 1, k + 1)]->u[index];
+                    totalWeight += (x - i) * (y - j) * (z - k);
+                }
             }
     
             return sum / totalWeight;
@@ -352,7 +398,7 @@ class Simulator
             // Calculate the time step or Section 4.1 Step 1
             for (auto& cell : grid)
             {
-                double cellVelocity = sqrt(pow(cell.second.u.x, 2) + pow(cell.second.u.y, 2) + pow(cell.second.u.z, 2));
+                double cellVelocity = sqrt(pow(cell.second->u.x, 2) + pow(cell.second->u.y, 2) + pow(cell.second->u.z, 2));
 
                 if (cellVelocity > uMax)
                 {
@@ -368,25 +414,27 @@ class Simulator
             // Dynamic Grid Update or Section 4.1 Step 2
             for (auto& cell : grid)
             {
-                cell.second.layer = -1;
+                cell.second->layer = -1;
             }
 
             // Update cells that currently have fluid in them
             for (auto& particle : markerParticles)
             {
-                int particleCellX = int(particle.pos[0]);
-                int particleCellY = int(particle.pos[1]);
-                int particleCellZ = int(particle.pos[2]);
+                int particleCellX = int(particle.pos.x);
+                int particleCellY = int(particle.pos.y);
+                int particleCellZ = int(particle.pos.z);
 
                 int cellKey = hashFunction(particleCellX, particleCellY, particleCellZ);
 
                 if (!grid.count(cellKey))
                 {
-                    if (xMin < particleCellX && particleCellX < xMax && yMin < particleCellY && particleCellY < yMax && zMin < particleCellZ && particleCellZ < zMax)
+                    if (xMin <= particleCellX && particleCellX <= xMax && yMin <= particleCellY && particleCellY <= yMax && zMin <= particleCellZ && particleCellZ <= zMax)
                     {
-                        Cell newCell({ particleCellX, particleCellY, particleCellZ }, "fluid", 0);
-
-                        grid.insert({ cellKey, newCell });
+                        Cell* newCell = new Cell({ particleCellX, particleCellY, particleCellZ }, "fluid", 0);
+                        grid.insert(std::make_pair(
+                            cellKey,
+                            std::unique_ptr<Cell>(newCell)
+                        ));
 
                         for (int i = 0; i < 7; i++)
                         {
@@ -431,35 +479,36 @@ class Simulator
 
                             if (grid.count(neighborKey))
                             {
+                                // TODO: Clean up these switch statements
                                 switch (i)
                                 {
                                 case 0:
-                                    grid[neighborKey].neighbor1 = &newCell;
-                                    grid[neighborKey].neighbor1Exists = true;
+                                    grid[neighborKey]->neighbor1 = newCell;
+                                    grid[neighborKey]->neighbor1Exists = true;
                                     break;
                                 case 1:
-                                    grid[neighborKey].neighbor2 = &newCell;
-                                    grid[neighborKey].neighbor2Exists = true;
+                                    grid[neighborKey]->neighbor2 = newCell;
+                                    grid[neighborKey]->neighbor2Exists = true;
                                     break;
                                 case 2:
-                                    grid[neighborKey].neighbor3 = &newCell;
-                                    grid[neighborKey].neighbor3Exists = true;
+                                    grid[neighborKey]->neighbor3 = newCell;
+                                    grid[neighborKey]->neighbor3Exists = true;
                                     break;
                                 case 3:
-                                    grid[neighborKey].neighbor4 = &newCell;
-                                    grid[neighborKey].neighbor4Exists = true;
+                                    grid[neighborKey]->neighbor4 = newCell;
+                                    grid[neighborKey]->neighbor4Exists = true;
                                     break;
                                 case 4:
-                                    grid[neighborKey].neighbor5 = &newCell;
-                                    grid[neighborKey].neighbor5Exists = true;
+                                    grid[neighborKey]->neighbor5 = newCell;
+                                    grid[neighborKey]->neighbor5Exists = true;
                                     break;
                                 case 5:
-                                    grid[neighborKey].neighbor6 = &newCell;
-                                    grid[neighborKey].neighbor6Exists = true;
+                                    grid[neighborKey]->neighbor6 = newCell;
+                                    grid[neighborKey]->neighbor6Exists = true;
                                     break;
                                 case 6:
-                                    grid[neighborKey].neighbor7 = &newCell;
-                                    grid[neighborKey].neighbor7Exists = true;
+                                    grid[neighborKey]->neighbor7 = newCell;
+                                    grid[neighborKey]->neighbor7Exists = true;
                                     break;
 
                                 default:
@@ -469,187 +518,185 @@ class Simulator
                         }
                     }
                 }
-                else if (grid[cellKey].cellType != "solid")
+                else if (grid[cellKey]->cellType != "solid")
                 {
-                    grid[cellKey].cellType = "fluid";
-                    grid[cellKey].layer = 0;
+                    grid[cellKey]->cellType = "fluid";
+                    grid[cellKey]->layer = 0;
                 }
             }
 
             // Create a buffer zone around the fluid
-            // + 1 here might be problamatic depending on meaning of paper
-            for (int i = 0; i < std::max(2, int(std::ceil(kCFL))) + 1; i++)
+            for (int currentLayer = 1; currentLayer <= std::max(2, int(std::ceil(kCFL))); currentLayer++)
             {
+                std::vector<std::pair<int, std::unique_ptr<Cell>>> newCellPairs;
+
                 for (auto& cell : grid)
                 {
-                    if ((cell.second.cellType == "fluid" || cell.second.cellType == "air") && cell.second.layer == i - 1)
+                    if ((cell.second->cellType == "solid") || cell.second->layer != currentLayer - 1)
                     {
-                        for (int j = 0; j < 6; j++)
+                        continue;
+                    }
+
+                    int neighborOffsets[6][3]
+                    {
+                      { 1, 0, 0 },
+                      { 0, 1, 0 },
+                      { 0, 0, 1 },
+                      { -1, 0, 0 },
+                      { 0, -1, 0 },
+                      { 0, 0, -1 }
+                    };
+
+                    for (int i = 0; i < 6; i++)
+                    {
+                        int neighborX = cell.second->pos.x + neighborOffsets[i][0];
+                        int neighborY = cell.second->pos.y + neighborOffsets[i][1];
+                        int neighborZ = cell.second->pos.z + neighborOffsets[i][2];
+
+                        int neighborKey = hashFunction(neighborX, neighborY, neighborZ);
+
+                        if (grid.count(neighborKey))
                         {
-                            int neighborX = cell.second.pos[0];
-                            int neighborY = cell.second.pos[1];
-                            int neighborZ = cell.second.pos[2];
-
-                            switch (j)
+                            if (grid[neighborKey]->layer == -1 && grid[neighborKey]->cellType != "solid") // TODO: solid cells do not persist here
                             {
-                            case 0:
-                                neighborX++;
-                                break;
-                            case 1:
-                                neighborY++;
-                                break;
-                            case 2:
-                                neighborZ++;
-                                break;
-                            case 3:
-                                neighborX--;
-                                break;
-                            case 4:
-                                neighborY--;
-                                break;
-                            case 5:
-                                neighborZ--;
-                                break;
-
-                            default:
-                                break;
+                                grid[neighborKey]->cellType = "air";
+                                grid[neighborKey]->layer = currentLayer;
+                            }
+                        }
+                        else {
+                            std::string newCellType = "solid";
+                            if (xMin <= neighborX && neighborX <= xMax && yMin <= neighborY && neighborY <= yMax && zMin <= neighborZ && neighborZ <= zMax)
+                            {
+                                newCellType = "air";
                             }
 
-                            int neighborKey = hashFunction(neighborX, neighborY, neighborZ);
+                            newCellPairs.emplace_back(
+                                neighborKey,
+                                std::unique_ptr<Cell>(new Cell({ neighborX, neighborY, neighborZ }, newCellType, currentLayer))
+                            );
 
-                            if (grid.count(neighborKey))
+                            // TODO: I DONT REMEMBER WHY THIS IS HERE
+                            for (int i = 0; i < 7; i++)
                             {
-                                if (grid[neighborKey].layer == -1 && grid[neighborKey].cellType != "solid")
+                                int affectedX = neighborX;
+                                int affectedY = neighborY;
+                                int affectedZ = neighborZ;
+
+                                switch (i)
                                 {
-                                    grid[neighborKey].cellType = "air";
-                                    grid[neighborKey].layer = i;
-                                }
-                            }
-                            else {
-                                Cell newNeighborCell({ neighborX, neighborY, neighborZ }, "", i);
+                                case 0:
+                                    affectedX--;
+                                    break;
+                                case 1:
+                                    affectedY--;
+                                    break;
+                                case 2:
+                                    affectedX--;
+                                    affectedY--;
+                                    break;
+                                case 3:
+                                    affectedZ--;
+                                    break;
+                                case 4:
+                                    affectedX--;
+                                    affectedZ--;
+                                    break;
+                                case 5:
+                                    affectedY--;
+                                    affectedZ--;
+                                    break;
+                                case 6:
+                                    affectedX--;
+                                    affectedY--;
+                                    affectedZ--;
+                                    break;
 
-                                if (xMin < neighborX && neighborX < xMax && yMin < neighborY && neighborY < yMax && zMin < neighborZ && neighborZ < zMax)
+                                default:
+                                    break;
+                                }
+
+                                int neighborKey = hashFunction(affectedX, affectedY, affectedZ);
+
+                                if (grid.count(neighborKey))
                                 {
-                                    newNeighborCell.cellType = "air";
-                                }
-                                else {
-                                    newNeighborCell.cellType = "solid";
-                                }
-
-                                grid.insert({ neighborKey, newNeighborCell });
-
-                                for (int i = 0; i < 7; i++)
-                                {
-                                    int affectedX = neighborX;
-                                    int affectedY = neighborY;
-                                    int affectedZ = neighborZ;
-
                                     switch (i)
                                     {
                                     case 0:
-                                        affectedX--;
+                                        grid[neighborKey]->neighbor1 = nullptr;
+                                        grid[neighborKey]->neighbor1Exists = false;
                                         break;
                                     case 1:
-                                        affectedY--;
+                                        grid[neighborKey]->neighbor2 = nullptr;
+                                        grid[neighborKey]->neighbor2Exists = false;
                                         break;
                                     case 2:
-                                        affectedX--;
-                                        affectedY--;
+                                        grid[neighborKey]->neighbor3 = nullptr;
+                                        grid[neighborKey]->neighbor3Exists = false;
                                         break;
                                     case 3:
-                                        affectedZ--;
+                                        grid[neighborKey]->neighbor4 = nullptr;
+                                        grid[neighborKey]->neighbor4Exists = false;
                                         break;
                                     case 4:
-                                        affectedX--;
-                                        affectedZ--;
+                                        grid[neighborKey]->neighbor5 = nullptr;
+                                        grid[neighborKey]->neighbor5Exists = false;
                                         break;
                                     case 5:
-                                        affectedY--;
-                                        affectedZ--;
+                                        grid[neighborKey]->neighbor6 = nullptr;
+                                        grid[neighborKey]->neighbor6Exists = false;
                                         break;
                                     case 6:
-                                        affectedX--;
-                                        affectedY--;
-                                        affectedZ--;
+                                        grid[neighborKey]->neighbor7 = nullptr;
+                                        grid[neighborKey]->neighbor7Exists = false;
                                         break;
 
                                     default:
                                         break;
-                                    }
-
-                                    int neighborKey = hashFunction(affectedX, affectedY, affectedZ);
-
-                                    if (grid.count(neighborKey))
-                                    {
-                                        switch (i)
-                                        {
-                                        case 0:
-                                            grid[neighborKey].neighbor1 = nullptr;
-                                            grid[neighborKey].neighbor1Exists = false;
-                                            break;
-                                        case 1:
-                                            grid[neighborKey].neighbor2 = nullptr;
-                                            grid[neighborKey].neighbor2Exists = false;
-                                            break;
-                                        case 2:
-                                            grid[neighborKey].neighbor3 = nullptr;
-                                            grid[neighborKey].neighbor3Exists = false;
-                                            break;
-                                        case 3:
-                                            grid[neighborKey].neighbor4 = nullptr;
-                                            grid[neighborKey].neighbor4Exists = false;
-                                            break;
-                                        case 4:
-                                            grid[neighborKey].neighbor5 = nullptr;
-                                            grid[neighborKey].neighbor5Exists = false;
-                                            break;
-                                        case 5:
-                                            grid[neighborKey].neighbor6 = nullptr;
-                                            grid[neighborKey].neighbor6Exists = false;
-                                            break;
-                                        case 6:
-                                            grid[neighborKey].neighbor7 = nullptr;
-                                            grid[neighborKey].neighbor7Exists = false;
-                                            break;
-
-                                        default:
-                                            break;
-                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+
+                grid.reserve(grid.size() + newCellPairs.size());
+                for (auto& [index, cell] : newCellPairs)
+                {
+                    //std::cout << "adding cell " << cell->pos.x << " " << cell->pos.y << " " << cell->pos.z << " " << cell->cellType << std::endl;
+                    grid.emplace(std::move(index), std::move(cell));
+                }
             }
 
             for (auto& cell : grid)
             {
-                if (cell.second.layer == -1)
+                if (cell.second->layer == -1)
                 {
                     grid.erase(cell.first);
                 }
             }
+
+            //std::cout << "grid update end" << std::endl;
         }
 
         void applyConvection()
         {
+            // TODO: Optimize to get rid of lag spikes
             // Apply convection with backwards particle trace or Section 4.1 Step 3a
             for (auto& cell : grid)
             {
-                if (cell.second.cellType == "fluid") // TODO: To me, this only makes since if we only update the cells that contain fluid, but it does not specify this directly
+                if (cell.second->cellType == "fluid") // TODO: To me, this only makes since if we only update the cells that contain fluid, but it does not specify this directly
                 {
                     // TODO: Fix mismatch between real location and cell indexes
-                    glm::vec3 newParticlePos = traceParticle(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2], -deltaT);
-                    cell.second.temp = getVelocity(newParticlePos[0], newParticlePos[1], newParticlePos[2]);
+                    glm::vec3 newParticlePos = traceParticle(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z, -deltaT);
+                    cell.second->temp = getVelocity(newParticlePos.x, newParticlePos.y, newParticlePos.z);
                 }
             }
 
             for (auto& cell : grid)
             {
-                if (cell.second.cellType == "fluid")
+                if (cell.second->cellType == "fluid")
                 {
-                    cell.second.u = cell.second.temp;
+                    cell.second->u = cell.second->temp;
                 }
             }
         }
@@ -660,16 +707,16 @@ class Simulator
             // Assuming that z is the up/down direction and that velocity components in air or solid celltypes but bordering fluids are to be affected
             for (auto& cell : grid)
             {
-                if (cell.second.cellType == "fluid")
+                if (cell.second->cellType == "fluid")
                 {
-                    cell.second.u[2] -= g * deltaT;
+                    cell.second->u.z -= g * deltaT;
                 }
                 else {
-                    int neighborKey = hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1);
+                    int neighborKey = hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1);
 
-                    if (grid.count(neighborKey) && grid[neighborKey].cellType == "fluid")
+                    if (grid.count(neighborKey) && grid[neighborKey]->cellType == "fluid")
                     {
-                        cell.second.u[2] -= g * deltaT;
+                        cell.second->u.z -= g * deltaT;
                     }
                 }
             }
@@ -680,25 +727,25 @@ class Simulator
             // Apply viscosity or Section 4.1 Step 3c
             for (auto& cell : grid)
             {
-                int x = cell.second.pos[0];
-                int y = cell.second.pos[1];
-                int z = cell.second.pos[2];
+                int x = cell.second->pos.x;
+                int y = cell.second->pos.y;
+                int z = cell.second->pos.z;
 
-                cell.second.temp = calculateViscosity(x, y, z, deltaT, kinematicViscosity);
+                cell.second->temp = calculateViscosity(x, y, z, deltaT, kinematicViscosity);
             }
 
             for (auto& cell : grid)
             {
-                cell.second.u[0] += cell.second.temp[0];
-                cell.second.u[1] += cell.second.temp[1];
-                cell.second.u[2] += cell.second.temp[2];
+                cell.second->u.x += cell.second->temp.x;
+                cell.second->u.y += cell.second->temp.y;
+                cell.second->u.z += cell.second->temp.z;
             }
 
             // TODO: Find number of fluid cells; could be optimized by doing this step in a previous operation.
             fluidCellCount = 0;
             for (auto& cell : grid)
             {
-                if (cell.second.cellType == "fluid")
+                if (cell.second->cellType == "fluid")
                 {
                     fluidCellCount++;
                 }
@@ -716,9 +763,9 @@ class Simulator
             int i = 0;
             for (auto& cell : grid)
             {
-                if (cell.second.cellType == "fluid")
+                if (cell.second->cellType == "fluid")
                 {
-                    cell.second.tempInt = i;
+                    cell.second->tempInt = i;
                     i++;
                 }
             }
@@ -727,91 +774,93 @@ class Simulator
             i = 0;
             for (auto& cell : grid)
             {
-                if (cell.second.cellType == "fluid")
+                if (cell.second->cellType != "fluid")
                 {
-                    int nonSolidNeighbors = 0;
-                    int airNeighbors = 0;
+                    continue;
+                }
 
-                    for (int j = 0; j < 6; j++)
+                int nonSolidNeighbors = 0;
+                int airNeighbors = 0;
+
+                for (int j = 0; j < 6; j++)
+                {
+                    int neighborX = cell.second->pos.x;
+                    int neighborY = cell.second->pos.y;
+                    int neighborZ = cell.second->pos.z;
+
+                    switch (j)
                     {
-                        int neighborX = cell.second.pos[0];
-                        int neighborY = cell.second.pos[1];
-                        int neighborZ = cell.second.pos[2];
+                    case 0:
+                        neighborX++;
+                        break;
+                    case 1:
+                        neighborX--;
+                        break;
+                    case 2:
+                        neighborY++;
+                        break;
+                    case 3:
+                        neighborY--;
+                        break;
+                    case 4:
+                        neighborZ++;
+                        break;
+                    case 5:
+                        neighborZ--;
+                        break;
 
-                        switch (j)
+                    default:
+                        break;
+                    }
+
+                    if (grid.count(hashFunction(neighborX, neighborY, neighborZ)))
+                    {
+                        if (grid[hashFunction(neighborX, neighborY, neighborZ)]->cellType != "solid")
                         {
-                        case 0:
-                            neighborX++;
-                            break;
-                        case 1:
-                            neighborX--;
-                            break;
-                        case 2:
-                            neighborY++;
-                            break;
-                        case 3:
-                            neighborY--;
-                            break;
-                        case 4:
-                            neighborZ++;
-                            break;
-                        case 5:
-                            neighborZ--;
-                            break;
+                            nonSolidNeighbors++;
 
-                        default:
-                            break;
-                        }
-
-                        if (grid.count(hashFunction(neighborX, neighborY, neighborZ)))
-                        {
-                            if (grid[hashFunction(neighborX, neighborY, neighborZ)].cellType != "solid")
+                            if (grid[hashFunction(neighborX, neighborY, neighborZ)]->cellType == "fluid")
                             {
-                                nonSolidNeighbors++;
-
-                                if (grid[hashFunction(neighborX, neighborY, neighborZ)].cellType == "fluid")
-                                {
-                                    A.insert(i, grid[hashFunction(neighborX, neighborY, neighborZ)].tempInt) = 1;
-                                }
-                                else { // if air
-                                    airNeighbors++;
-                                }
+                                A.insert(i, grid[hashFunction(neighborX, neighborY, neighborZ)]->tempInt) = 1;
+                            }
+                            else { // if air
+                                airNeighbors++;
                             }
                         }
                     }
-
-                    A.insert(i, i) = nonSolidNeighbors;
-
-                    // No check for existing neighbors is needed because these are fluid cells
-                    int currentCellX = cell.second.pos[0];
-                    int currentCellY = cell.second.pos[1];
-                    int currentCellZ = cell.second.pos[2];
-
-                    double divergence = -cell.second.u[0];
-
-                    if (grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)].cellType != "solid")
-                    {
-                        divergence += grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)].u[0];
-                    }
-
-                    divergence -= cell.second.u[1];
-
-                    if (grid[hashFunction(currentCellX, currentCellY + 1, currentCellZ)].cellType != "solid")
-                    {
-                        divergence += grid[hashFunction(currentCellX, currentCellY + 1, currentCellZ)].u[1];
-                    }
-
-                    divergence -= cell.second.u[2];
-
-                    if (grid[hashFunction(currentCellX, currentCellY, currentCellZ + 1)].cellType != "solid")
-                    {
-                        divergence += grid[hashFunction(currentCellX, currentCellY, currentCellZ + 1)].u[2];
-                    }
-
-                    B[i] = density * h / deltaT * divergence - airNeighbors * pAtm;
-
-                    i++;
                 }
+
+                A.insert(i, i) = nonSolidNeighbors;
+
+                int currentCellX = cell.second->pos.x;
+                int currentCellY = cell.second->pos.y;
+                int currentCellZ = cell.second->pos.z;
+
+                double divergence = -cell.second->u.x;
+
+                // TODO: Can't rely on fluid cells having existing neighbors
+                if (grid.count(hashFunction(currentCellX + 1, currentCellY, currentCellZ)) && grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)]->cellType != "solid")
+                {
+                    divergence += grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)]->u.x;
+                }
+
+                divergence -= cell.second->u.y;
+
+                if (grid.count(hashFunction(currentCellX, currentCellY + 1, currentCellZ)) && grid[hashFunction(currentCellX, currentCellY + 1, currentCellZ)]->cellType != "solid")
+                {
+                    divergence += grid[hashFunction(currentCellX, currentCellY + 1, currentCellZ)]->u.y;
+                }
+
+                divergence -= cell.second->u.z;
+
+                if (grid.count(hashFunction(currentCellX, currentCellY, currentCellZ + 1)) && grid[hashFunction(currentCellX, currentCellY, currentCellZ + 1)]->cellType != "solid")
+                {
+                    divergence += grid[hashFunction(currentCellX, currentCellY, currentCellZ + 1)]->u.z;
+                }
+
+                B[i] = density * h / deltaT * divergence - airNeighbors * pAtm;
+
+                i++;
             }
 
             Eigen::ConjugateGradient<Eigen::SparseMatrix<double>, Eigen::Lower | Eigen::Upper> cg;
@@ -820,9 +869,9 @@ class Simulator
 
             for (auto& cell : grid)
             {
-                if (cell.second.cellType == "fluid")
+                if (cell.second->cellType == "fluid")
                 {
-                    cell.second.p = P[cell.second.tempInt];
+                    cell.second->p = P[cell.second->tempInt];
                 }
             }
         }
@@ -833,22 +882,22 @@ class Simulator
             // TODO: Maybe abstract pressure divergence
             for (auto& cell : grid)
             {
-                if (cell.second.cellType == "fluid")
+                if (cell.second->cellType == "fluid")
                 {
-                    if (grid[hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])].cellType != "solid")
+                    if (grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid")
                     {
-                        cell.second.u[0] = cell.second.u[0] - deltaT / (density * h) * (
-                            cell.second.p - grid[hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])].p);
+                        cell.second->u.x = cell.second->u.x - deltaT / (density * h) * (
+                            cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p);
                     }
-                    if (grid[hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])].cellType != "solid")
+                    if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid")
                     {
-                        cell.second.u[1] = cell.second.u[1] - deltaT / (density * h) * (
-                            cell.second.p - grid[hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])].p);
+                        cell.second->u.y = cell.second->u.y - deltaT / (density * h) * (
+                            cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p);
                     }
-                    if (grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)].cellType != "solid")
+                    if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid")
                     {
-                        cell.second.u[2] = cell.second.u[2] - deltaT / (density * h) * (
-                            cell.second.p - grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)].p);
+                        cell.second->u.z = cell.second->u.z - deltaT / (density * h) * (
+                            cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p);
                     }
                 }
             }
@@ -859,84 +908,80 @@ class Simulator
             // Extrapolate fluid velocities into surrounding cells or Section 4.1 Step 3f
             for (auto& cell : grid)
             {
-                if (cell.second.cellType == "fluid")
-                {
-                    cell.second.layer = 0;
-                }
-                else {
-                    cell.second.layer = -1;
-                }
+                cell.second->layer = cell.second->cellType == "fluid" ? 0 : -1;
             }
 
             // Assuming "to" means inclusive
-            for (int i = 1; i <= std::max(2, int(std::ceil(kCFL))) + 1; i++)
+            for (int i = 1; i <= std::max(2, int(std::ceil(kCFL))); i++)
             {
                 for (auto& cell : grid)
                 {
-                    if (cell.second.layer == -1)
+                    if (cell.second->layer != -1)
                     {
-                        // Assuming neighbors means the six cells directly neighboring the current cell
-                        int neighborCount = 0;
-                        std::vector<double> totalNeighborVelocity = { 0, 0, 0 };
+                        continue;
+                    }
 
-                        for (int j = 0; j < 6; j++)
+                    // Assuming neighbors means the six cells directly neighboring the current cell
+                    int neighborCount = 0;
+                    glm::vec3 totalNeighborVelocity = { 0.0, 0.0, 0 };
+
+                    for (int j = 0; j < 6; j++)
+                    {
+                        int neighborX = cell.second->pos.x;
+                        int neighborY = cell.second->pos.y;
+                        int neighborZ = cell.second->pos.z;
+
+                        switch (j)
                         {
-                            int neighborX = cell.second.pos[0];
-                            int neighborY = cell.second.pos[1];
-                            int neighborZ = cell.second.pos[2];
+                        case 0:
+                            neighborX++;
+                            break;
+                        case 1:
+                            neighborY++;
+                            break;
+                        case 2:
+                            neighborZ++;
+                            break;
+                        case 3:
+                            neighborX--;
+                            break;
+                        case 4:
+                            neighborY--;
+                            break;
+                        case 5:
+                            neighborZ--;
+                            break;
 
-                            switch (j)
-                            {
-                            case 0:
-                                neighborX++;
-                                break;
-                            case 1:
-                                neighborY++;
-                                break;
-                            case 2:
-                                neighborZ++;
-                                break;
-                            case 3:
-                                neighborX--;
-                                break;
-                            case 4:
-                                neighborY--;
-                                break;
-                            case 5:
-                                neighborZ--;
-                                break;
-
-                            default:
-                                break;
-                            }
-
-                            if (grid.count(hashFunction(neighborX, neighborY, neighborZ)) && grid[hashFunction(neighborX, neighborY, neighborZ)].layer == i - 1)
-                            {
-                                neighborCount++;
-
-                                totalNeighborVelocity[0] += grid[hashFunction(neighborX, neighborY, neighborZ)].u[0];
-                                totalNeighborVelocity[1] += grid[hashFunction(neighborX, neighborY, neighborZ)].u[1];
-                                totalNeighborVelocity[2] += grid[hashFunction(neighborX, neighborY, neighborZ)].u[2];
-                            }
+                        default:
+                            break;
                         }
 
-                        if (neighborCount > 0)
+                        if (grid.count(hashFunction(neighborX, neighborY, neighborZ)) && grid[hashFunction(neighborX, neighborY, neighborZ)]->layer == i - 1)
                         {
-                            if (!grid.count(hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])) || grid[hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])].cellType != "fluid")
-                            {
-                                cell.second.u[0] = totalNeighborVelocity[0] / neighborCount;
-                            }
-                            if (!grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])) || grid[hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])].cellType != "fluid")
-                            {
-                                cell.second.u[1] = totalNeighborVelocity[1] / neighborCount;
-                            }
-                            if (!grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)) || grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)].cellType != "fluid")
-                            {
-                                cell.second.u[2] = totalNeighborVelocity[2] / neighborCount;
-                            }
+                            neighborCount++;
 
-                            cell.second.layer = i;
+                            totalNeighborVelocity.x += grid[hashFunction(neighborX, neighborY, neighborZ)]->u.x;
+                            totalNeighborVelocity.y += grid[hashFunction(neighborX, neighborY, neighborZ)]->u.y;
+                            totalNeighborVelocity.z += grid[hashFunction(neighborX, neighborY, neighborZ)]->u.z;
                         }
+                    }
+
+                    if (neighborCount > 0)
+                    {
+                        if (!grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) || grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "fluid")
+                        {
+                            cell.second->u.x = totalNeighborVelocity.x / neighborCount;
+                        }
+                        if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) || grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "fluid")
+                        {
+                            cell.second->u.y = totalNeighborVelocity.y / neighborCount;
+                        }
+                        if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) || grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "fluid")
+                        {
+                            cell.second->u.z = totalNeighborVelocity.z / neighborCount;
+                        }
+
+                        cell.second->layer = i;
                     }
                 }
             }
@@ -948,32 +993,32 @@ class Simulator
             // Assuming boundary cells always only have one side exposed to air or fluid
             for (auto& cell : grid)
             {
-                if (cell.second.cellType == "solid")
+                if (cell.second->cellType == "solid")
                 {
                     // TODO: Test fix: cells that do not yet exist are left unchanged
-                    if (grid.count(hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])) && grid[hashFunction(cell.second.pos[0] - 1, cell.second.pos[1], cell.second.pos[2])].cellType != "solid" && cell.second.u[0] > 0)
+                    if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid" && cell.second->u.x > 0)
                     {
-                        cell.second.u[0] = 0;
+                        cell.second->u.x = 0;
                     }
-                    else if (grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])) && grid[hashFunction(cell.second.pos[0], cell.second.pos[1] - 1, cell.second.pos[2])].cellType != "solid" && cell.second.u[1] > 0)
+                    else if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid" && cell.second->u.y > 0)
                     {
-                        cell.second.u[1] = 0;
+                        cell.second->u.y = 0;
                     }
-                    else if (grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)) && grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] - 1)].cellType != "solid" && cell.second.u[2] > 0)
+                    else if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid" && cell.second->u.z > 0)
                     {
-                        cell.second.u[2] = 0;
+                        cell.second->u.z = 0;
                     }
-                    else if (grid.count(hashFunction(cell.second.pos[0] + 1, cell.second.pos[1], cell.second.pos[2])) && grid[hashFunction(cell.second.pos[0] + 1, cell.second.pos[1], cell.second.pos[2])].cellType != "solid" && grid[hashFunction(cell.second.pos[0] + 1, cell.second.pos[1], cell.second.pos[2])].u[0] < 0)
+                    else if (grid.count(hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid" && grid[hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)]->u.x < 0)
                     {
-                        grid[hashFunction(cell.second.pos[0] + 1, cell.second.pos[1], cell.second.pos[2])].u[1] = 0;
+                        grid[hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)]->u.y = 0;
                     }
-                    else if (grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1] + 1, cell.second.pos[2])) && grid[hashFunction(cell.second.pos[0], cell.second.pos[1] + 1, cell.second.pos[2])].cellType != "solid" && grid[hashFunction(cell.second.pos[0], cell.second.pos[1] + 1, cell.second.pos[2])].u[1] < 0)
+                    else if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)]->cellType != "solid" && grid[hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)]->u.y < 0)
                     {
-                        grid[hashFunction(cell.second.pos[0], cell.second.pos[1] + 1, cell.second.pos[2])].u[1] = 0;
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)]->u.y = 0;
                     }
-                    else if (grid.count(hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] + 1)) && grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] + 1)].cellType != "solid" && grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] + 1)].u[2] < 0)
+                    else if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)]->cellType != "solid" && grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)]->u.z < 0)
                     {
-                        grid[hashFunction(cell.second.pos[0], cell.second.pos[1], cell.second.pos[2] + 1)].u[1] = 0;
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)]->u.y = 0;
                     }
                 }
             }
@@ -985,7 +1030,7 @@ class Simulator
             // TODO: check for frame boundaries after update loop is implemented
             for (auto& particle : markerParticles)
             {
-                particle.pos = traceParticle(particle.pos[0], particle.pos[1], particle.pos[2], timestep);
+                particle.pos = traceParticle(particle.pos.x, particle.pos.y, particle.pos.z, timestep);
             }
         }
 
@@ -1010,8 +1055,9 @@ class Simulator
 
                 double remainder = timeElapsed - remainingTimestep;
                 remainingTimestep = deltaT;
-                 
-                // TODO
+                
+                std::cout << "recurse " << remainder << std::endl;
+                update(remainder);
             }
             else {
                 // Subtract timeElapsed from remainingTimestep
@@ -1019,6 +1065,7 @@ class Simulator
                 
                 // Advect marker particles by timeElapsed
                 moveMarkerParticles(timeElapsed);
+                std::cout << "no recurse" << std::endl;
             }
         }
 };

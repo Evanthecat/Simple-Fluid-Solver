@@ -25,7 +25,7 @@ struct ShaderData
 VertexShaderOutput main(VertexShaderInput input, uniform ShaderData *shaderData) // TODO: Removed instance index as input
 {
     VertexShaderOutput output;
-    output.Pos = mul(shaderData->projection, mul(shaderData->view, mul(shaderData->rotation, float4(input.Pos.xyz, 1.0))));
+    output.Pos = mul(shaderData->projection, mul(shaderData->view, mul(shaderData->rotation, float4(input.Pos.xyz - float3(0.5, 0.5, 0.5), 1.0))));
     output.PointSize = 10.0f;
     return output;
 }

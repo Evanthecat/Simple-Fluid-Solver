@@ -109,7 +109,8 @@ class Application
 		// Vertex buffers
 		VkDeviceSize vBufferSize;
 
-		const VkDeviceSize vertexCount{ 100 };
+		// TODO: Fix this to be set by the simulator
+		const VkDeviceSize vertexCount{ 1000 };
 
 		VkBuffer vBuffer{ VK_NULL_HANDLE };
 		VmaAllocation vBufferAllocation{ VK_NULL_HANDLE };
@@ -398,21 +399,7 @@ class Application
 			// TODO: Use solver to allocate points
 			// TODO: Placeholder code for vertex buffer
 			// Also added vBuffer and vBufferAllocation to shared variables
-			std::vector<MarkerParticle> vertices{};
-
-			for (int i = 0; i < 10; i++)
-			{
-				for (int j = 0; j < 10; j++)
-				{
-					MarkerParticle v
-					{
-						.pos = { static_cast<float>(i), static_cast<float>(j), 0.0f }
-					};
-					vertices.push_back(v);
-				}
-			}
-
-			VkDeviceSize vBufferSize{ sizeof(MarkerParticle) * vertices.size() };
+			VkDeviceSize vBufferSize{ sizeof(MarkerParticle) * simulator->markerParticles.size()};
 			VkBufferCreateInfo bufferInfo
 			{
 				.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
@@ -427,7 +414,7 @@ class Application
 			VmaAllocationInfo vBufferAllocationProperties{};
 
 			check(vmaCreateBuffer(allocator, &bufferInfo, &vBufferAllocationInfo, &vBuffer, &vBufferAllocation, &vBufferAllocationProperties), "Unable to create vertex buffer");
-			memcpy(vBufferAllocationProperties.pMappedData, vertices.data(), vBufferSize);
+			memcpy(vBufferAllocationProperties.pMappedData, simulator->markerParticles.data(), vBufferSize);
 			// End of temp code
 
 			for (auto i = 0; i < maxFramesInFlight; i++)
@@ -624,14 +611,14 @@ class Application
 			simulator = new Simulator(
 				1.0,
 				0.1,
-				0.0,
+				0.001,
 				1.0,
-				-99999999,
-				99999999,
-				-99999999,
-				99999999,
-				-99999999,
-				99999999,
+				-5,
+				5,
+				-5,
+				5,
+				-5,
+				5,
 				9.81,
 				0.0,
 				1.0,
@@ -646,12 +633,12 @@ class Application
 			initVMA();
 			initWindow();
 			initSwapchain();
+			initSimulator();
 			allocateBuffers();
 			initSyncObjects();
 			initCommandPool();
 			initShader();
 			createPipeline();
-			initSimulator();
 		}
 
 		void runUpdateLoop()
@@ -868,7 +855,7 @@ class Application
 
 				// TODO: Update simulator (temp code since technically Vulkan always displays the LAST simulation update)
 				// TODO: This also causes extreme lag, so fix that too
-				simulator->update(0.001);
+				simulator->update(0.01);
 
 				// Recreate swapchain on window resize
 				if (updateSwapchain)
