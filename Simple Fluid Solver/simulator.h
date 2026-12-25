@@ -537,6 +537,7 @@ class Simulator
                         continue;
                     }
 
+                    // TODO: Maybe make this a global variable or something to reduce copying
                     int neighborOffsets[6][3]
                     {
                       { 1, 0, 0 },
@@ -925,44 +926,36 @@ class Simulator
                     int neighborCount = 0;
                     glm::vec3 totalNeighborVelocity = { 0.0, 0.0, 0 };
 
-                    for (int j = 0; j < 6; j++)
+                    int neighborOffsets[6][3]
                     {
-                        int neighborX = cell.second->pos.x;
-                        int neighborY = cell.second->pos.y;
-                        int neighborZ = cell.second->pos.z;
+                      { 1, 0, 0 },
+                      { 0, 1, 0 },
+                      { 0, 0, 1 },
+                      { -1, 0, 0 },
+                      { 0, -1, 0 },
+                      { 0, 0, -1 }
+                    };
 
-                        switch (j)
+                    for (int i = 0; i < 6; i++)
+                    {
+                        int neighborX = cell.second->pos.x + neighborOffsets[i][0];
+                        int neighborY = cell.second->pos.y + neighborOffsets[i][1];
+                        int neighborZ = cell.second->pos.z + neighborOffsets[i][2];
+
+                        if (!grid.count(hashFunction(neighborX, neighborY, neighborZ)))
                         {
-                        case 0:
-                            neighborX++;
-                            break;
-                        case 1:
-                            neighborY++;
-                            break;
-                        case 2:
-                            neighborZ++;
-                            break;
-                        case 3:
-                            neighborX--;
-                            break;
-                        case 4:
-                            neighborY--;
-                            break;
-                        case 5:
-                            neighborZ--;
-                            break;
-
-                        default:
-                            break;
+                            continue;
                         }
 
-                        if (grid.count(hashFunction(neighborX, neighborY, neighborZ)) && grid[hashFunction(neighborX, neighborY, neighborZ)]->layer == i - 1)
+                        Cell* neighbor = grid[hashFunction(neighborX, neighborY, neighborZ)].get();
+
+                        if (neighbor->layer == i - 1)
                         {
                             neighborCount++;
 
-                            totalNeighborVelocity.x += grid[hashFunction(neighborX, neighborY, neighborZ)]->u.x;
-                            totalNeighborVelocity.y += grid[hashFunction(neighborX, neighborY, neighborZ)]->u.y;
-                            totalNeighborVelocity.z += grid[hashFunction(neighborX, neighborY, neighborZ)]->u.z;
+                            totalNeighborVelocity.x += neighbor->u.x;
+                            totalNeighborVelocity.y += neighbor->u.y;
+                            totalNeighborVelocity.z += neighbor->u.z;
                         }
                     }
 
@@ -1043,20 +1036,29 @@ class Simulator
                 moveMarkerParticles(remainingTimestep);
 
                 // Set remainingTimestep to new calculated deltaT and do the other calcuations
+                std::cout << "starting timestep" << std::endl;
                 calculateTimestep();
+                std::cout << "starting grid update" << std::endl;
                 updateGrid();
+                std::cout << "starting convection" << std::endl;
                 applyConvection();
+                std::cout << "starting external forces" << std::endl;
                 applyExternalForces();
+                std::cout << "starting viscosity" << std::endl;
                 applyViscosity();
+                std::cout << "starting calculate pressure" << std::endl;
                 calculatePressure();
-                applyPressure();
-                extrapolateFluidVelocities();
+                std::cout << "starting apply pressure" << std::endl;
+                //applyPressure(); // TODO: Fix error where enabling this leads to buildup of pressure and velocity
+                std::cout << "starting extrapolate" << std::endl;
+                extrapolateFluidVelocities(); // TODO: Optimize this
+                std::cout << "starting boundary" << std::endl;
                 setBoundaryVelocities();
 
                 double remainder = timeElapsed - remainingTimestep;
                 remainingTimestep = deltaT;
                 
-                std::cout << "recurse " << remainder << std::endl;
+                //std::cout << "recurse " << remainder << std::endl;
                 update(remainder);
             }
             else {
@@ -1065,7 +1067,7 @@ class Simulator
                 
                 // Advect marker particles by timeElapsed
                 moveMarkerParticles(timeElapsed);
-                std::cout << "no recurse" << std::endl;
+                //std::cout << "no recurse" << std::endl;
             }
         }
 };
