@@ -109,8 +109,7 @@ class Application
 		// Vertex buffers
 		VkDeviceSize vBufferSize;
 
-		// TODO: Fix this to be set by the simulator
-		const VkDeviceSize vertexCount{ 1000 };
+		VkDeviceSize vertexCount{ 1000 };
 
 		std::array<VkBuffer, maxFramesInFlight> vTempBuffers;
 		std::array<VmaAllocation, maxFramesInFlight> vTempBufferAllocations;
@@ -400,6 +399,7 @@ class Application
 		void allocateBuffers()
 		{
 			vBufferSize = { sizeof(MarkerParticle) * simulator->markerParticles.size()};
+			vertexCount = { simulator->markerParticles.size() };
 
 			for (auto i = 0; i < maxFramesInFlight; i++)
 			{
