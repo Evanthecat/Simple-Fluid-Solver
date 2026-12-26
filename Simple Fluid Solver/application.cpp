@@ -283,8 +283,7 @@ class Application
 
 		void initWindow()
 		{
-			// TODO: edit to have the window size as filling the screen by default
-			window = SDL_CreateWindow("Simple Fluid Simulator", 1280u, 720u, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE);
+			window = SDL_CreateWindow("Simple Fluid Simulator", 1280u, 720u, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_MAXIMIZED);
 			assert(window);
 
 			check(SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface), "Unable to create SDL surface");
@@ -898,7 +897,7 @@ class Application
 
 				// TODO: Update simulator (temp code since technically Vulkan always displays the LAST simulation update)
 				// TODO: This also causes extreme lag, so fix that too
-				simulator->update(0.0001);
+				simulator->update(elapsedTime);
 
 				// Recreate swapchain on window resize
 				if (updateSwapchain)

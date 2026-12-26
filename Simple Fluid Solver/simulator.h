@@ -1049,7 +1049,7 @@ class Simulator
                 std::cout << "starting calculate pressure" << std::endl;
                 calculatePressure();
                 std::cout << "starting apply pressure" << std::endl;
-                //applyPressure(); // TODO: Fix error where enabling this leads to buildup of pressure and velocity
+                applyPressure(); // TODO: Fix error where enabling this leads to buildup of pressure and velocity
                 std::cout << "starting extrapolate" << std::endl;
                 extrapolateFluidVelocities(); // TODO: Optimize this
                 std::cout << "starting boundary" << std::endl;
