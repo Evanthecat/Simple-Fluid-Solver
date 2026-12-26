@@ -112,8 +112,12 @@ class Application
 		// TODO: Fix this to be set by the simulator
 		const VkDeviceSize vertexCount{ 1000 };
 
-		VkBuffer vBuffer{ VK_NULL_HANDLE };
-		VmaAllocation vBufferAllocation{ VK_NULL_HANDLE };
+		std::array<VkBuffer, maxFramesInFlight> vTempBuffers;
+		std::array<VmaAllocation, maxFramesInFlight> vTempBufferAllocations;
+		std::array<VmaAllocationInfo, maxFramesInFlight> vTempBufferAllocationProperties;
+
+		std::array<VkBuffer, maxFramesInFlight> vBuffers;
+		std::array<VmaAllocation, maxFramesInFlight> vBufferAllocations;
 
 		// Depth image
 		VkImageCreateInfo depthImageInfo;
@@ -396,29 +400,45 @@ class Application
 
 		void allocateBuffers()
 		{
-			// TODO: Use solver to allocate points
-			// TODO: Placeholder code for vertex buffer
-			// Also added vBuffer and vBufferAllocation to shared variables
-			VkDeviceSize vBufferSize{ sizeof(MarkerParticle) * simulator->markerParticles.size()};
-			VkBufferCreateInfo bufferInfo
-			{
-				.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-				.size = vBufferSize,
-				.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT
-			};
-			VmaAllocationCreateInfo vBufferAllocationInfo
-			{
-				.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_ALLOW_TRANSFER_INSTEAD_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
-				.usage = VMA_MEMORY_USAGE_AUTO
-			};
-			VmaAllocationInfo vBufferAllocationProperties{};
-
-			check(vmaCreateBuffer(allocator, &bufferInfo, &vBufferAllocationInfo, &vBuffer, &vBufferAllocation, &vBufferAllocationProperties), "Unable to create vertex buffer");
-			memcpy(vBufferAllocationProperties.pMappedData, simulator->markerParticles.data(), vBufferSize);
-			// End of temp code
+			vBufferSize = { sizeof(MarkerParticle) * simulator->markerParticles.size()};
 
 			for (auto i = 0; i < maxFramesInFlight; i++)
 			{
+				// Staging buffer
+				VkBufferCreateInfo tempBufferInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+					.size = vBufferSize,
+					.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT
+				};
+
+				VmaAllocationCreateInfo tempBufferAllocationInfo
+				{
+					.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
+					.usage = VMA_MEMORY_USAGE_AUTO
+				};
+
+				check(vmaCreateBuffer(allocator, &tempBufferInfo, &tempBufferAllocationInfo, &vTempBuffers[i], &vTempBufferAllocations[i], &vTempBufferAllocationProperties[i]), "Unable to create vertex staging buffer");
+				// TODO: Do I need to memcpy here?
+
+				// Vertex buffer
+				VkBufferCreateInfo vBufferInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+					.size = vBufferSize,
+					.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT
+				};
+
+				VmaAllocationCreateInfo vBufferAllocationInfo
+				{
+					.flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+					.usage = VMA_MEMORY_USAGE_AUTO
+				};
+				VmaAllocationInfo vBufferAllocationProperties{};
+
+				check(vmaCreateBuffer(allocator, &vBufferInfo, &vBufferAllocationInfo, &vBuffers[i], &vBufferAllocations[i], &vBufferAllocationProperties), "Unable to create vertex buffer");
+
+				// Shader data buffer
 				VkBufferCreateInfo uBufferInfo
 				{
 					.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
@@ -675,7 +695,7 @@ class Application
 						.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
 						.srcAccessMask = 0,
 						.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-						.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+						.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
 						.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
 						.newLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,
 						.image = swapchainImages[imageIndex],
@@ -685,9 +705,9 @@ class Application
 					{
 						.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
 						.srcStageMask = VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-						.srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+						.srcAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
 						.dstStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT,
-						.dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+						.dstAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
 						.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
 						.newLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,
 						.image = depthImage,
@@ -701,6 +721,18 @@ class Application
 					.pImageMemoryBarriers = outputBarriers.data()
 				};
 				vkCmdPipelineBarrier2(commandBuffer, &barrierDependencyInfo);
+
+				// Update vertex buffer
+				memcpy(vTempBufferAllocationProperties[frameIndex].pMappedData, simulator->markerParticles.data(), vBufferSize);
+
+				// TODO: Flush if coherent flag unavailable
+
+				VkBufferCopy copyRegion{
+					.srcOffset = 0,
+					.dstOffset = 0,
+					.size = vBufferSize
+				};
+				vkCmdCopyBuffer(commandBuffer, vTempBuffers[frameIndex], vBuffers[frameIndex], 1, &copyRegion);
 
 				// Start rendering
 				VkRenderingAttachmentInfo colorAttachmentInfo
@@ -745,14 +777,25 @@ class Application
 				VkRect2D scissor{ .extent{ .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y) } };
 				vkCmdSetScissor(commandBuffer, 0, 1, &scissor); // TODO: Check if swapped order broke anything; I don't think it should though.
 
+				// Barrier for temp to vBuffer transfer
+				VkBufferMemoryBarrier2 barrierCopy
+				{
+					.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+					.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+					.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+					.dstStageMask = VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT,
+					.dstAccessMask = VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT,
+					.buffer = vBuffers[frameIndex],
+					.offset = 0,
+					.size = VK_WHOLE_SIZE
+				};
+
 				// Bind objects and draw
 				vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
 
 				VkDeviceSize vOffset{ 0 };
 
-				// TODO: Update this after adding vertex loading code
-				vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vBuffer, &vOffset);
-				vkCmdBindIndexBuffer(commandBuffer, vBuffer, vBufferSize, VK_INDEX_TYPE_UINT16);
+				vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vBuffers[frameIndex], &vOffset);
 				vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(VkDeviceAddress), &shaderDataBuffers[frameIndex].deviceAddress);
 
 				vkCmdDraw(commandBuffer, vertexCount, 1, 0, 0);
@@ -764,7 +807,7 @@ class Application
 				{
 					.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
 					.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-					.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+					.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
 					.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
 					.dstAccessMask = 0,
 					.oldLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL,
@@ -855,7 +898,7 @@ class Application
 
 				// TODO: Update simulator (temp code since technically Vulkan always displays the LAST simulation update)
 				// TODO: This also causes extreme lag, so fix that too
-				simulator->update(0.01);
+				simulator->update(0.0001);
 
 				// Recreate swapchain on window resize
 				if (updateSwapchain)
@@ -948,7 +991,14 @@ class Application
 			for (auto i = 0; i < swapchainImageViews.size(); i++) {
 				vkDestroyImageView(device, swapchainImageViews[i], nullptr);
 			}
-			vmaDestroyBuffer(allocator, vBuffer, vBufferAllocation);
+			for (auto i = 0; i < maxFramesInFlight; i++)
+			{
+				vmaDestroyBuffer(allocator, vBuffers[i], vBufferAllocations[i]);
+			}
+			for (auto i = 0; i < maxFramesInFlight; i++)
+			{
+				vmaDestroyBuffer(allocator, vTempBuffers[i], vTempBufferAllocations[i]);
+			}
 			vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
 			vkDestroyPipeline(device, pipeline, nullptr);
 			vkDestroySwapchainKHR(device, swapchain, nullptr);
