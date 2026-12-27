@@ -253,23 +253,30 @@ class Simulator
             double sum = 0.0;
             double totalWeight = 0.0; // TODO: Maybe check later on because this could result in a divide by zero error
 
+            // TODO: Fix desync issue potentially caused by pointer issues. The correct version can be seen by disregarding the pointer code and just using the code that uses the hash table
+            // You cannot make me debug for another six hours to find the bug. Please no.
+            //if (grid.count(hashFunction(i + 1, j + 1, k)) && grid[hashFunction(i, j, k)]->neighbor3->pos.x != grid[hashFunction(i + 1, j + 1, k)]->pos.x)
+            //    std::cout << grid[hashFunction(i, j, k)]->neighbor3->pos.x << " " << grid[hashFunction(i + 1, j + 1, k)]->pos.x << std::endl;
+            //if (grid.count(hashFunction(i, j, k)))
+            //{
+            //    if (grid[hashFunction(i, j, k)]->neighbor1Exists)
+            //        std::cout << "pointer " << grid[hashFunction(i, j, k)]->neighbor1->pos.x << " " << grid[hashFunction(i, j, k)]->neighbor1->pos.y << " " << grid[hashFunction(i, j, k)]->neighbor1->pos.z << " " << grid[hashFunction(i, j, k)]->neighbor1 << std::endl;
+            //    else
+            //        std::cout << "neighbor does not exist" << std::endl;
+            //}
+            //else
+            //    std::cout << "current cell does not exist" << std::endl;
+
+            //if (grid.count(hashFunction(i + 1, j, k)))
+            //    std::cout << "real " << grid[hashFunction(i + 1, j, k)]->pos.x << " " << grid[hashFunction(i + 1, j, k)]->pos.y << " " << grid[hashFunction(i + 1, j, k)]->pos.z << std::endl;
+            //else
+            //    std::cout << "real does not exist" << std::endl;
+            //std::cout << std::endl;
+
             if (grid.count(hashFunction(i, j, k)))
             {
                 sum += (i + 1 - x) * (j + 1 - y) * (k + 1 - z) * grid[hashFunction(i, j, k)]->u[index];
                 totalWeight += (i + 1 - x) * (j + 1 - y) * (k + 1 - z);
-
-
-                if (grid.count(hashFunction(i + 1, j + 1, k)) && grid[hashFunction(i, j, k)]->neighbor3->pos.x != grid[hashFunction(i + 1, j + 1, k)]->pos.x)
-                    std::cout << grid[hashFunction(i, j, k)]->neighbor3->pos.x << " " << grid[hashFunction(i + 1, j + 1, k)]->pos.x << std::endl;
-                //if (grid[hashFunction(i, j, k)]->neighbor1Exists)
-                //    std::cout << "pointer " << grid[hashFunction(i, j, k)]->neighbor1->pos.x << " " << grid[hashFunction(i, j, k)]->neighbor1->pos.y << " " << grid[hashFunction(i, j, k)]->neighbor1->pos.z << " " << grid[hashFunction(i, j, k)]->neighbor1 << std::endl;
-                //else
-                //    std::cout << "neighbor does not exist" << std::endl;
-                //if (grid.count(hashFunction(i + 1, j, k)))
-                //    std::cout << "real " << grid[hashFunction(i + 1, j, k)]->pos.x << " " << grid[hashFunction(i + 1, j, k)]->pos.y << " " << grid[hashFunction(i + 1, j, k)]->pos.z << std::endl;
-                //else
-                //    std::cout << "real does not exist" << std::endl;
-                //std::cout << std::endl;
 
                 if (grid[hashFunction(i, j, k)]->neighbor1Exists)
                 {
@@ -362,16 +369,20 @@ class Simulator
 
         void init()
         {
+            double margin = 0.25;
+            double size = 10;
+            double gap = (1 - 2 * margin) / size;
+
             // Add marker particles
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i < size; i++)
             {
-                for (int j = 0; j < 10; j++)
+                for (int j = 0; j < size; j++)
                 {
-                    for (int k = 0; k < 10; k++)
+                    for (int k = 0; k < size; k++)
                     {
                         MarkerParticle newParticle
                         {
-                            { .25f + .05f * i, .25f + .05f * j, .25f + .05f * k }
+                            { margin + gap * i, margin + gap * j, margin + gap * k }
                         };
                         markerParticles.push_back(newParticle);
                     }
@@ -381,13 +392,13 @@ class Simulator
             // First simulator step
             calculateTimestep();
             updateGrid();
-            //applyConvection();
+            applyConvection();
             applyExternalForces();
-            //applyViscosity();
-            //calculatePressure();
-            //applyPressure();
-            //extrapolateFluidVelocities();
-            //setBoundaryVelocities();
+            applyViscosity();
+            calculatePressure();
+            applyPressure();
+            extrapolateFluidVelocities();
+            setBoundaryVelocities();
 
             remainingTimestep = deltaT;
 
@@ -784,7 +795,7 @@ class Simulator
                                 break;
                             }
 
-                            std::cout << "deleted pointer to neighbor " << grid[affectedKey]->pos.x << " " << grid[affectedKey]->pos.y << " " << grid[affectedKey]->pos.z << " to " << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " Case " << i << std::endl;
+                            //std::cout << "deleted pointer to neighbor " << grid[affectedKey]->pos.x << " " << grid[affectedKey]->pos.y << " " << grid[affectedKey]->pos.z << " to " << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " Case " << i << std::endl;
                         }
                     }
 
@@ -978,20 +989,26 @@ class Simulator
                 {
                     if (grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid")
                     {
-                        cell.second->u.x = cell.second->u.x - deltaT / (density * h) * (
+                        cell.second->temp.x = cell.second->u.x - deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p);
                     }
                     if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid")
                     {
-                        cell.second->u.y = cell.second->u.y - deltaT / (density * h) * (
+                        cell.second->temp.y = cell.second->u.y - deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p);
                     }
                     if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid")
                     {
-                        cell.second->u.z = cell.second->u.z - deltaT / (density * h) * (
+                        cell.second->temp.z = cell.second->u.z - deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p);
                     }
                 }
+            }
+
+            // TODO: Assuming pressures must be updated at the same time, although this is never explicitly stated in the paper
+            for (auto& cell : grid)
+            {
+                cell.second->u = cell.second->temp;
             }
         }
 
@@ -1123,27 +1140,18 @@ class Simulator
             if (remainingTimestep <= timeElapsed)
             {
                 // Advect marker particles by remainingTimestep
-                //moveMarkerParticles(remainingTimestep);
+                moveMarkerParticles(remainingTimestep);
 
-                //// Set remainingTimestep to new calculated deltaT and do the other calcuations
-                //std::cout << "starting timestep" << std::endl;
-                //calculateTimestep();
-                //std::cout << "starting grid update" << std::endl;
-                //updateGrid();
-                //std::cout << "starting convection" << std::endl;
-                //applyConvection();
-                //std::cout << "starting external forces" << std::endl;
-                //applyExternalForces();
-                //std::cout << "starting viscosity" << std::endl;
+                // Set remainingTimestep to new calculated deltaT and do the other calcuations
+                calculateTimestep();
+                updateGrid();
+                applyConvection();
+                applyExternalForces();
                 //applyViscosity();
-                //std::cout << "starting calculate pressure" << std::endl;
                 //calculatePressure();
-                //std::cout << "starting apply pressure" << std::endl;
                 //applyPressure(); // TODO: Fix error where enabling this leads to buildup of pressure and velocity
-                //std::cout << "starting extrapolate" << std::endl;
-                //extrapolateFluidVelocities(); // TODO: Optimize this
-                //std::cout << "starting boundary" << std::endl;
-                //setBoundaryVelocities();
+                extrapolateFluidVelocities(); // TODO: Optimize this
+                setBoundaryVelocities();
 
                 double remainder = timeElapsed - remainingTimestep;
                 remainingTimestep = deltaT;
@@ -1155,7 +1163,7 @@ class Simulator
                 remainingTimestep -= timeElapsed;
                 
                 // Advect marker particles by timeElapsed
-                //moveMarkerParticles(timeElapsed);
+                moveMarkerParticles(timeElapsed);
             }
         }
 };
