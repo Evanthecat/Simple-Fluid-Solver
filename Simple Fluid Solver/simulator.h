@@ -1019,21 +1019,11 @@ class Simulator
                     int neighborCount = 0;
                     glm::vec3 totalNeighborVelocity = { 0.0, 0.0, 0 };
 
-                    int neighborOffsets[6][3]
+                    for (int j = 0; j < 6; j++)
                     {
-                      { 1, 0, 0 },
-                      { 0, 1, 0 },
-                      { 0, 0, 1 },
-                      { -1, 0, 0 },
-                      { 0, -1, 0 },
-                      { 0, 0, -1 }
-                    };
-
-                    for (int i = 0; i < 6; i++)
-                    {
-                        int neighborX = cell.second->pos.x + neighborOffsets[i][0];
-                        int neighborY = cell.second->pos.y + neighborOffsets[i][1];
-                        int neighborZ = cell.second->pos.z + neighborOffsets[i][2];
+                        int neighborX = cell.second->pos.x + neighborOffsets[j][0];
+                        int neighborY = cell.second->pos.y + neighborOffsets[j][1];
+                        int neighborZ = cell.second->pos.z + neighborOffsets[j][2];
 
                         if (!grid.count(hashFunction(neighborX, neighborY, neighborZ)))
                         {
@@ -1053,31 +1043,20 @@ class Simulator
                     {
                         if (!grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) || grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "fluid")
                         {
-                            cell.second->temp.x = totalNeighborVelocity.x / neighborCount;
+                            cell.second->u.x = totalNeighborVelocity.x / neighborCount;
                         }
                         if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) || grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "fluid")
                         {
-                            cell.second->temp.y = totalNeighborVelocity.y / neighborCount;
+                            cell.second->u.y = totalNeighborVelocity.y / neighborCount;
                         }
                         if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) || grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "fluid")
                         {
-                            cell.second->temp.z = totalNeighborVelocity.z / neighborCount;
+                            cell.second->u.z = totalNeighborVelocity.z / neighborCount;
                         }
 
+                        cell.second->layer = i;
                     }
-                    cell.second->layer = i;
                 }
-            }
-
-            // TODO: Assuming this also needs to be set all at once. Might change later.
-            for (auto& cell : grid)
-            {
-                if (cell.second->layer != -1)
-                {
-                    continue;
-                }
-
-                cell.second->u = cell.second->temp;
             }
         }
 
@@ -1141,8 +1120,8 @@ class Simulator
                 applyConvection();
                 applyExternalForces();
                 applyViscosity();
-                calculatePressure();
-                applyPressure(); // TODO: Fix error where enabling this leads to buildup of pressure and velocity
+                //calculatePressure();
+                //applyPressure(); // TODO: Fix error where enabling this leads to buildup of pressure and velocity
                 extrapolateFluidVelocities(); // TODO: Optimize this
                 setBoundaryVelocities();
 
