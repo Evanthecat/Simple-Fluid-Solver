@@ -1,6 +1,5 @@
 #include "classes.h"
 
-
 // TODO: Make update() do the timestep thing and make the marker particles accessible via a helper function
 // TODO: Cleanup class (it really is a mess)
 // TODO: Add error checks like for uninit marker particles
@@ -253,26 +252,6 @@ class Simulator
             double sum = 0.0;
             double totalWeight = 0.0; // TODO: Maybe check later on because this could result in a divide by zero error
 
-            // TODO: Fix desync issue potentially caused by pointer issues. The correct version can be seen by disregarding the pointer code and just using the code that uses the hash table
-            // You cannot make me debug for another six hours to find the bug. Please no.
-            //if (grid.count(hashFunction(i + 1, j + 1, k)) && grid[hashFunction(i, j, k)]->neighbor3->pos.x != grid[hashFunction(i + 1, j + 1, k)]->pos.x)
-            //    std::cout << grid[hashFunction(i, j, k)]->neighbor3->pos.x << " " << grid[hashFunction(i + 1, j + 1, k)]->pos.x << std::endl;
-            //if (grid.count(hashFunction(i, j, k)))
-            //{
-            //    if (grid[hashFunction(i, j, k)]->neighbor1Exists)
-            //        std::cout << "pointer " << grid[hashFunction(i, j, k)]->neighbor1->pos.x << " " << grid[hashFunction(i, j, k)]->neighbor1->pos.y << " " << grid[hashFunction(i, j, k)]->neighbor1->pos.z << " " << grid[hashFunction(i, j, k)]->neighbor1 << std::endl;
-            //    else
-            //        std::cout << "neighbor does not exist" << std::endl;
-            //}
-            //else
-            //    std::cout << "current cell does not exist" << std::endl;
-
-            //if (grid.count(hashFunction(i + 1, j, k)))
-            //    std::cout << "real " << grid[hashFunction(i + 1, j, k)]->pos.x << " " << grid[hashFunction(i + 1, j, k)]->pos.y << " " << grid[hashFunction(i + 1, j, k)]->pos.z << std::endl;
-            //else
-            //    std::cout << "real does not exist" << std::endl;
-            //std::cout << std::endl;
-
             if (grid.count(hashFunction(i, j, k)))
             {
                 sum += (i + 1 - x) * (j + 1 - y) * (k + 1 - z) * grid[hashFunction(i, j, k)]->u[index];
@@ -454,7 +433,8 @@ class Simulator
                 }
             }
 
-            deltaT = std::min(std::max(kCFL * h / abs(uMax), tMin), tMax);
+            deltaT = kCFL * h / abs(uMax);
+            deltaT = std::min(std::max(deltaT, tMin), tMax);
         }
 
         void updateGrid()
@@ -468,7 +448,7 @@ class Simulator
             // Update cells that currently have fluid in them
             for (auto& particle : markerParticles)
             {
-                int particleCellX = int(particle.pos.x);
+                int particleCellX = int(particle.pos.x); // TODO: casting?
                 int particleCellY = int(particle.pos.y);
                 int particleCellZ = int(particle.pos.z);
 
@@ -484,55 +464,9 @@ class Simulator
                             std::unique_ptr<Cell>(newCell)
                         ));
 
+                        // Update pointers
                         for (int i = 0; i < 7; i++)
                         {
-                            int newNeighborX = particleCellX + forwardNeighborOffsets[i][0];
-                            int newNeighborY = particleCellY + forwardNeighborOffsets[i][1];
-                            int newNeighborZ = particleCellZ + forwardNeighborOffsets[i][2];
-
-                            int newNeighborKey = hashFunction(newNeighborX, newNeighborY, newNeighborZ);
-
-                            if (grid.count(newNeighborKey))
-                            {
-                                // TODO: Clean up these switch statements
-                                switch (i)
-                                {
-                                case 0:
-                                    newCell->neighbor1 = grid[newNeighborKey].get();
-                                    newCell->neighbor1Exists = true;
-                                    break;
-                                case 1:
-                                    newCell->neighbor2 = grid[newNeighborKey].get();
-                                    newCell->neighbor2Exists = true;
-                                    break;
-                                case 2:
-                                    newCell->neighbor3 = grid[newNeighborKey].get();
-                                    newCell->neighbor3Exists = true;
-                                    break;
-                                case 3:
-                                    newCell->neighbor4 = grid[newNeighborKey].get();
-                                    newCell->neighbor4Exists = true;
-                                    break;
-                                case 4:
-                                    newCell->neighbor5 = grid[newNeighborKey].get();
-                                    newCell->neighbor5Exists = true;
-                                    break;
-                                case 5:
-                                    newCell->neighbor6 = grid[newNeighborKey].get();
-                                    newCell->neighbor6Exists = true;
-                                    break;
-                                case 6:
-                                    newCell->neighbor7 = grid[newNeighborKey].get();
-                                    newCell->neighbor7Exists = true;
-                                    break;
-
-                                default:
-                                    break;
-                                }
-
-                                //std::cout << "added pointer to neighbor " << newCell->pos.x << " " << newCell->pos.y << " " << newCell->pos.z << " to " << grid[newNeighborKey]->pos.x << " " << grid[newNeighborKey]->pos.y << " " << grid[newNeighborKey]->pos.z << " Case " << i << std::endl;
-                            }
-
                             int neighborX = particleCellX - forwardNeighborOffsets[i][0];
                             int neighborY = particleCellY - forwardNeighborOffsets[i][1];
                             int neighborZ = particleCellZ - forwardNeighborOffsets[i][2];
@@ -576,7 +510,6 @@ class Simulator
                                 default:
                                     break;
                                 }
-                                //std::cout << "added pointer to neighbor " << grid[neighborKey]->pos.x << " " << grid[neighborKey]->pos.y << " " << grid[neighborKey]->pos.z << " to " << newCell->pos.x << " " << newCell->pos.y << " " << newCell->pos.z << " Case " << i << std::endl;
                             }
                         }
                     }
@@ -602,7 +535,6 @@ class Simulator
                         continue;
                     }
 
-                    // TODO: Fix error where multiple copies of the same cell are added to the create new cell pair vector
                     for (int i = 0; i < 6; i++)
                     {
                         int neighborX = cell.second->pos.x + neighborOffsets[i][0];
@@ -620,6 +552,7 @@ class Simulator
                             }
                         }
                         else {
+                            // Avoid adding the same cell twice
                             if (newCellKeys.contains(neighborKey))
                             {
                                 continue;
@@ -639,56 +572,10 @@ class Simulator
 
                             newCellKeys.insert(neighborKey);
 
+                            // Update pointers
                             // TODO: Abstract neighbor pointer updates
                             for (int j = 0; j < 7; j++)
                             {
-                                int newNeighborX = neighborX + forwardNeighborOffsets[j][0];
-                                int newNeighborY = neighborY + forwardNeighborOffsets[j][1];
-                                int newNeighborZ = neighborZ + forwardNeighborOffsets[j][2];
-
-                                int newNeighborKey = hashFunction(newNeighborX, newNeighborY, newNeighborZ);
-
-                                if (grid.count(newNeighborKey))
-                                {
-                                    // TODO: Clean up these switch statements
-                                    switch (j)
-                                    {
-                                    case 0:
-                                        newCell->neighbor1 = grid[newNeighborKey].get();
-                                        newCell->neighbor1Exists = true;
-                                        break;
-                                    case 1:
-                                        newCell->neighbor2 = grid[newNeighborKey].get();
-                                        newCell->neighbor2Exists = true;
-                                        break;
-                                    case 2:
-                                        newCell->neighbor3 = grid[newNeighborKey].get();
-                                        newCell->neighbor3Exists = true;
-                                        break;
-                                    case 3:
-                                        newCell->neighbor4 = grid[newNeighborKey].get();
-                                        newCell->neighbor4Exists = true;
-                                        break;
-                                    case 4:
-                                        newCell->neighbor5 = grid[newNeighborKey].get();
-                                        newCell->neighbor5Exists = true;
-                                        break;
-                                    case 5:
-                                        newCell->neighbor6 = grid[newNeighborKey].get();
-                                        newCell->neighbor6Exists = true;
-                                        break;
-                                    case 6:
-                                        newCell->neighbor7 = grid[newNeighborKey].get();
-                                        newCell->neighbor7Exists = true;
-                                        break;
-
-                                    default:
-                                        break;
-                                    }
-
-                                    //std::cout << "added pointer to neighbor " << newCell->pos.x << " " << newCell->pos.y << " " << newCell->pos.z << " to " << grid[newNeighborKey]->pos.x << " " << grid[newNeighborKey]->pos.y << " " << grid[newNeighborKey]->pos.z << " Case " << i << std::endl;
-                                }
-
                                 int affectedX = neighborX - forwardNeighborOffsets[j][0];
                                 int affectedY = neighborY - forwardNeighborOffsets[j][1];
                                 int affectedZ = neighborZ - forwardNeighborOffsets[j][2];
@@ -731,7 +618,6 @@ class Simulator
                                     default:
                                         break;
                                     }
-                                    //std::cout << "added pointer to neighbor " << grid[affectedKey]->pos.x << " " << grid[affectedKey]->pos.y << " " << grid[affectedKey]->pos.z << " to " << newCell->pos.x << " " << newCell->pos.y << " " << newCell->pos.z << " Case " << i << std::endl;
                                 }
                             }
                         }
@@ -741,8 +627,105 @@ class Simulator
                 grid.reserve(grid.size() + newCellPairs.size());
                 for (auto& [index, cell] : newCellPairs)
                 {
-                    //std::cout << "adding cell " << cell->pos.x << " " << cell->pos.y << " " << cell->pos.z << " " << cell->cellType << std::endl;
+                    int cellX = cell->pos.x;
+                    int cellY = cell->pos.y;
+                    int cellZ = cell->pos.z;
+
                     grid.emplace(std::move(index), std::move(cell));
+
+                    Cell* newCell = grid[hashFunction(cellX, cellY, cellZ)].get();
+
+                    for (int i = 0; i < 7; i++)
+                    {
+                        int newNeighborX = cellX + forwardNeighborOffsets[i][0];
+                        int newNeighborY = cellY + forwardNeighborOffsets[i][1];
+                        int newNeighborZ = cellZ + forwardNeighborOffsets[i][2];
+
+                        int newNeighborKey = hashFunction(newNeighborX, newNeighborY, newNeighborZ);
+
+                        if (grid.count(newNeighborKey))
+                        {
+                            // TODO: Clean up these switch statements
+                            switch (i)
+                            {
+                            case 0:
+                                newCell->neighbor1 = grid[newNeighborKey].get();
+                                newCell->neighbor1Exists = true;
+                                break;
+                            case 1:
+                                newCell->neighbor2 = grid[newNeighborKey].get();
+                                newCell->neighbor2Exists = true;
+                                break;
+                            case 2:
+                                newCell->neighbor3 = grid[newNeighborKey].get();
+                                newCell->neighbor3Exists = true;
+                                break;
+                            case 3:
+                                newCell->neighbor4 = grid[newNeighborKey].get();
+                                newCell->neighbor4Exists = true;
+                                break;
+                            case 4:
+                                newCell->neighbor5 = grid[newNeighborKey].get();
+                                newCell->neighbor5Exists = true;
+                                break;
+                            case 5:
+                                newCell->neighbor6 = grid[newNeighborKey].get();
+                                newCell->neighbor6Exists = true;
+                                break;
+                            case 6:
+                                newCell->neighbor7 = grid[newNeighborKey].get();
+                                newCell->neighbor7Exists = true;
+                                break;
+
+                            default:
+                                break;
+                            }
+                        }
+
+                        int affectedX = cellX - forwardNeighborOffsets[i][0];
+                        int affectedY = cellY - forwardNeighborOffsets[i][1];
+                        int affectedZ = cellZ - forwardNeighborOffsets[i][2];
+
+                        int affectedKey = hashFunction(affectedX, affectedY, affectedZ);
+
+                        if (grid.count(affectedKey))
+                        {
+                            switch (i)
+                            {
+                            case 0:
+                                grid[affectedKey]->neighbor1 = newCell;
+                                grid[affectedKey]->neighbor1Exists = true;
+                                break;
+                            case 1:
+                                grid[affectedKey]->neighbor2 = newCell;
+                                grid[affectedKey]->neighbor2Exists = true;
+                                break;
+                            case 2:
+                                grid[affectedKey]->neighbor3 = newCell;
+                                grid[affectedKey]->neighbor3Exists = true;
+                                break;
+                            case 3:
+                                grid[affectedKey]->neighbor4 = newCell;
+                                grid[affectedKey]->neighbor4Exists = true;
+                                break;
+                            case 4:
+                                grid[affectedKey]->neighbor5 = newCell;
+                                grid[affectedKey]->neighbor5Exists = true;
+                                break;
+                            case 5:
+                                grid[affectedKey]->neighbor6 = newCell;
+                                grid[affectedKey]->neighbor6Exists = true;
+                                break;
+                            case 6:
+                                grid[affectedKey]->neighbor7 = newCell;
+                                grid[affectedKey]->neighbor7Exists = true;
+                                break;
+
+                            default:
+                                break;
+                            }
+                        }
+                    }
                 }
             }
 
@@ -750,6 +733,7 @@ class Simulator
             {
                 if (cell.second->layer == -1)
                 {
+                    // Remove pointers
                     for (int i = 0; i < 7; i++)
                     {
                         int affectedX = cell.second->pos.x - forwardNeighborOffsets[i][0];
@@ -795,15 +779,12 @@ class Simulator
                                 break;
                             }
 
-                            //std::cout << "deleted pointer to neighbor " << grid[affectedKey]->pos.x << " " << grid[affectedKey]->pos.y << " " << grid[affectedKey]->pos.z << " to " << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " Case " << i << std::endl;
                         }
                     }
 
                     grid.erase(cell.first);
                 }
             }
-
-            //std::cout << "grid update end" << std::endl;
         }
 
         void applyConvection()
@@ -815,7 +796,11 @@ class Simulator
                 if (cell.second->cellType == "fluid") // TODO: To me, this only makes since if we only update the cells that contain fluid, but it does not specify this directly
                 {
                     // TODO: Fix mismatch between real location and cell indexes
-                    glm::vec3 newParticlePos = traceParticle(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z, -deltaT);
+                    // TODO: Assuming cell position represents to location of the minimum corner in "cell space"
+                    glm::vec3 newParticlePos{};
+                    newParticlePos.x = traceParticle(cell.second->pos.x, (cell.second->pos.y + 0.5) * h, (cell.second->pos.z + 0.5) * h, -deltaT).x;
+                    newParticlePos.y = traceParticle((cell.second->pos.x + 0.5) * h, cell.second->pos.y * h, (cell.second->pos.z + 0.5) * h, -deltaT).y;
+                    newParticlePos.z = traceParticle((cell.second->pos.x + 0.5) * h, (cell.second->pos.y + 0.5) * h, cell.second->pos.z, -deltaT).z;
                     cell.second->temp = getVelocity(newParticlePos.x, newParticlePos.y, newParticlePos.z);
                 }
             }
@@ -1059,11 +1044,8 @@ class Simulator
 
                         if (neighbor->layer == i - 1)
                         {
+                            totalNeighborVelocity += neighbor->u;
                             neighborCount++;
-
-                            totalNeighborVelocity.x += neighbor->u.x;
-                            totalNeighborVelocity.y += neighbor->u.y;
-                            totalNeighborVelocity.z += neighbor->u.z;
                         }
                     }
 
@@ -1071,20 +1053,31 @@ class Simulator
                     {
                         if (!grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) || grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "fluid")
                         {
-                            cell.second->u.x = totalNeighborVelocity.x / neighborCount;
+                            cell.second->temp.x = totalNeighborVelocity.x / neighborCount;
                         }
                         if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) || grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "fluid")
                         {
-                            cell.second->u.y = totalNeighborVelocity.y / neighborCount;
+                            cell.second->temp.y = totalNeighborVelocity.y / neighborCount;
                         }
                         if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) || grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "fluid")
                         {
-                            cell.second->u.z = totalNeighborVelocity.z / neighborCount;
+                            cell.second->temp.z = totalNeighborVelocity.z / neighborCount;
                         }
 
-                        cell.second->layer = i;
                     }
+                    cell.second->layer = i;
                 }
+            }
+
+            // TODO: Assuming this also needs to be set all at once. Might change later.
+            for (auto& cell : grid)
+            {
+                if (cell.second->layer != -1)
+                {
+                    continue;
+                }
+
+                cell.second->u = cell.second->temp;
             }
         }
 
@@ -1147,9 +1140,9 @@ class Simulator
                 updateGrid();
                 applyConvection();
                 applyExternalForces();
-                //applyViscosity();
-                //calculatePressure();
-                //applyPressure(); // TODO: Fix error where enabling this leads to buildup of pressure and velocity
+                applyViscosity();
+                calculatePressure();
+                applyPressure(); // TODO: Fix error where enabling this leads to buildup of pressure and velocity
                 extrapolateFluidVelocities(); // TODO: Optimize this
                 setBoundaryVelocities();
 
