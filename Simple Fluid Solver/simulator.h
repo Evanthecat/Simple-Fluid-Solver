@@ -1066,32 +1066,29 @@ class Simulator
             // Assuming boundary cells always only have one side exposed to air or fluid
             for (auto& cell : grid)
             {
-                if (cell.second->cellType == "solid")
+                if (cell.second->cellType != "solid")
                 {
-                    // TODO: Test fix: cells that do not yet exist are left unchanged
-                    if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid" && cell.second->u.x > 0)
+                    // This will only catch border velocities on the simulation borders. This is necessary due to the way solids are handled in the dynamic grid update (they kind of pop in and out of existence). Don't know if that's a bug or a feature.
+                    if (cell.second->pos.x - 1 < xMin) { cell.second->u.x = 0.0; }
+                    if (cell.second->pos.y - 1 < yMin) { cell.second->u.y = 0.0; }
+                    if (cell.second->pos.z - 1 < zMin) { cell.second->u.z = 0.0; }
+                }
+                else {
+                    // TODO: Abstract or optimize this long expression
+                    if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) &&
+                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid")
                     {
-                        cell.second->u.x = 0;
+                        cell.second->u.x = 0.0;
                     }
-                    else if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid" && cell.second->u.y > 0)
+                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) &&
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid")
                     {
-                        cell.second->u.y = 0;
+                        cell.second->u.y = 0.0;
                     }
-                    else if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid" && cell.second->u.z > 0)
+                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) &&
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid")
                     {
-                        cell.second->u.z = 0;
-                    }
-                    else if (grid.count(hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid" && grid[hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)]->u.x < 0)
-                    {
-                        grid[hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)]->u.y = 0;
-                    }
-                    else if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)]->cellType != "solid" && grid[hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)]->u.y < 0)
-                    {
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)]->u.y = 0;
-                    }
-                    else if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)]->cellType != "solid" && grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)]->u.z < 0)
-                    {
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)]->u.y = 0;
+                        cell.second->u.z = 0.0;
                     }
                 }
             }
