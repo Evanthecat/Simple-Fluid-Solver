@@ -380,8 +380,6 @@ class Simulator
             setBoundaryVelocities();
 
             remainingTimestep = deltaT;
-
-            moveMarkerParticles(0.1);
         }
 
         Simulator(
@@ -872,7 +870,6 @@ class Simulator
             Eigen::VectorXd B(fluidCellCount), P(fluidCellCount); // TODO: IDK if it needs B(something)
 
             // Set cell indexes in tempInt
-            // TODO: Potential error might arise from UNordered map
             int i = 0;
             for (auto& cell : grid)
             {
@@ -883,7 +880,6 @@ class Simulator
                 }
             }
 
-            // Check neighbors and populate A matrix
             i = 0;
             for (auto& cell : grid)
             {
@@ -895,52 +891,65 @@ class Simulator
                 int nonSolidNeighbors = 0;
                 int airNeighbors = 0;
 
+                // Fill A matrix
                 for (int j = 0; j < 6; j++)
                 {
                     int neighborX = cell.second->pos.x + neighborOffsets[j][0];
                     int neighborY = cell.second->pos.y + neighborOffsets[j][1];
                     int neighborZ = cell.second->pos.z + neighborOffsets[j][2];
 
-                    if (grid.count(hashFunction(neighborX, neighborY, neighborZ)))
+                    if (!grid.count(hashFunction(neighborX, neighborY, neighborZ)))
                     {
-                        if (grid[hashFunction(neighborX, neighborY, neighborZ)]->cellType != "solid")
-                        {
-                            nonSolidNeighbors++;
+                        continue;
+                    }
 
-                            if (grid[hashFunction(neighborX, neighborY, neighborZ)]->cellType == "fluid")
-                            {
-                                A.insert(i, grid[hashFunction(neighborX, neighborY, neighborZ)]->tempInt) = 1;
-                            }
-                            else { // if air
-                                airNeighbors++;
-                            }
+                    if (grid[hashFunction(neighborX, neighborY, neighborZ)]->cellType != "solid")
+                    {
+                        nonSolidNeighbors++;
+
+                        if (grid[hashFunction(neighborX, neighborY, neighborZ)]->cellType == "fluid")
+                        {
+                            A.insert(i, grid[hashFunction(neighborX, neighborY, neighborZ)]->tempInt) = 1;
+                        }
+                        else { // if air
+                            airNeighbors++;
                         }
                     }
                 }
 
-                A.insert(i, i) = nonSolidNeighbors;
+                A.insert(i, i) = -nonSolidNeighbors;
 
+                // Fill B matrix
+                // TODO: Can't rely on fluid cells having existing neighbors
                 int currentCellX = cell.second->pos.x;
                 int currentCellY = cell.second->pos.y;
                 int currentCellZ = cell.second->pos.z;
 
-                double divergence = -cell.second->u.x;
+                double divergence = 0.0;
+                
+                if (cell.second->pos.x - 1 >= xMin)
+                {
+                    divergence -= cell.second->u.x;
+                }
 
-                // TODO: Can't rely on fluid cells having existing neighbors
                 if (grid.count(hashFunction(currentCellX + 1, currentCellY, currentCellZ)) && grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)]->cellType != "solid")
                 {
                     divergence += grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)]->u.x;
                 }
 
-                divergence -= cell.second->u.y;
-
+                if (cell.second->pos.y - 1 >= yMin)
+                {
+                    divergence -= cell.second->u.y;
+                }
                 if (grid.count(hashFunction(currentCellX, currentCellY + 1, currentCellZ)) && grid[hashFunction(currentCellX, currentCellY + 1, currentCellZ)]->cellType != "solid")
                 {
                     divergence += grid[hashFunction(currentCellX, currentCellY + 1, currentCellZ)]->u.y;
                 }
 
-                divergence -= cell.second->u.z;
-
+                if (cell.second->pos.z - 1 >= zMin)
+                {
+                    divergence -= cell.second->u.z;
+                }
                 if (grid.count(hashFunction(currentCellX, currentCellY, currentCellZ + 1)) && grid[hashFunction(currentCellX, currentCellY, currentCellZ + 1)]->cellType != "solid")
                 {
                     divergence += grid[hashFunction(currentCellX, currentCellY, currentCellZ + 1)]->u.z;
@@ -950,7 +959,10 @@ class Simulator
 
                 i++;
             }
-
+            std::cout << "Stuff" << std::endl;
+            std::cout << A << " " << std::endl;
+            std::cout << std::endl;
+            std::cout << B << " " << std::endl;
             Eigen::ConjugateGradient<Eigen::SparseMatrix<double>, Eigen::Lower | Eigen::Upper> cg;
             cg.compute(A);
             P = cg.solve(B);
@@ -972,28 +984,44 @@ class Simulator
             {
                 if (cell.second->cellType == "fluid")
                 {
-                    if (grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid")
+                    // Note: Will only catch the simulation bounds
+                    if (cell.second->pos.x - 1 >= xMin)
                     {
-                        cell.second->temp.x = cell.second->u.x - deltaT / (density * h) * (
+                        cell.second->u.x -= deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p);
                     }
-                    if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid")
+                    if (cell.second->pos.y - 1 >= yMin)
                     {
-                        cell.second->temp.y = cell.second->u.y - deltaT / (density * h) * (
+                        cell.second->u.y -= deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p);
                     }
-                    if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid")
+                    if (cell.second->pos.z - 1 >= zMin)
                     {
-                        cell.second->temp.z = cell.second->u.z - deltaT / (density * h) * (
+                        cell.second->u.z -= deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p);
                     }
                 }
-            }
-
-            // TODO: Assuming pressures must be updated at the same time, although this is never explicitly stated in the paper
-            for (auto& cell : grid)
-            {
-                cell.second->u = cell.second->temp;
+                else if (cell.second->cellType == "air")
+                {
+                    if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) &&
+                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType == "fluid")
+                    {
+                        cell.second->u.x -= deltaT / (density * h) * (
+                            cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p);
+                    }
+                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) &&
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType == "fluid")
+                    {
+                        cell.second->u.y -= deltaT / (density * h) * (
+                            cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p);
+                    }
+                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) &&
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType == "fluid")
+                    {
+                        cell.second->u.z -= deltaT / (density * h) * (
+                            cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p);
+                    }
+                }
             }
         }
 
@@ -1117,8 +1145,8 @@ class Simulator
                 applyConvection();
                 applyExternalForces();
                 applyViscosity();
-                //calculatePressure();
-                //applyPressure(); // TODO: Fix error where enabling this leads to buildup of pressure and velocity
+                calculatePressure();
+                applyPressure(); // TODO: Fix error where enabling this leads to buildup of pressure and velocity
                 extrapolateFluidVelocities(); // TODO: Optimize this
                 setBoundaryVelocities();
 
