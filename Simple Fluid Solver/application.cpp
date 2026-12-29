@@ -108,8 +108,10 @@ class Application
 
 		// Vertex buffers
 		VkDeviceSize vBufferSize;
+		VkDeviceSize boundsVertexBufferSize;
+		VkDeviceSize boundsIndexBufferSize;
 
-		VkDeviceSize vertexCount{ 1000 };
+		VkDeviceSize vertexCount;
 
 		std::array<VkBuffer, maxFramesInFlight> vTempBuffers;
 		std::array<VmaAllocation, maxFramesInFlight> vTempBufferAllocations;
@@ -117,6 +119,9 @@ class Application
 
 		std::array<VkBuffer, maxFramesInFlight> vBuffers;
 		std::array<VmaAllocation, maxFramesInFlight> vBufferAllocations;
+
+		VkBuffer boundsBuffer{ VK_NULL_HANDLE };
+		VmaAllocation boundsBufferAllocation{ VK_NULL_HANDLE };
 
 		// Depth image
 		VkImageCreateInfo depthImageInfo;
@@ -140,11 +145,13 @@ class Application
 
 		// Shader
 		Slang::ComPtr<slang::IGlobalSession> slangGlobalSession;
-		VkShaderModule shaderModule{ VK_NULL_HANDLE };
+		VkShaderModule pointsShaderModule{ VK_NULL_HANDLE };
+		VkShaderModule linesShaderModule{ VK_NULL_HANDLE };
 
 		// Pipeline
 		VkPipelineLayout pipelineLayout{ VK_NULL_HANDLE };
-		VkPipeline pipeline{ VK_NULL_HANDLE };
+		VkPipeline pointsPipeline{ VK_NULL_HANDLE };
+		VkPipeline linesPipeline{ VK_NULL_HANDLE };
 
 		// Render loop
 		uint32_t frameIndex{ 0 };
@@ -398,7 +405,55 @@ class Application
 
 		void allocateBuffers()
 		{
-			vBufferSize = { sizeof(MarkerParticle) * simulator->markerParticles.size()};
+			int xMin = simulator->xMin;
+			int xMax = simulator->xMax;
+			int yMin = simulator->yMin;
+			int yMax = simulator->yMax;
+			int zMin = simulator->zMin;
+			int zMax = simulator->zMax;
+
+			int h = simulator->h;
+
+			// Bounds buffer
+			std::vector<glm::vec3> boundsVertices
+			{
+				{ xMin * h, yMin * h, zMin * h }, { xMax * h, yMin * h, zMin * h },
+				{ xMin * h, yMax * h, zMin * h }, { xMax * h, yMax * h, zMin * h },
+				{ xMin * h, yMin * h, zMax * h }, { xMax * h, yMin * h, zMax * h },
+				{ xMin * h, yMax * h, zMax * h }, { xMax * h, yMax * h, zMax * h },
+			};
+
+			std::vector<uint16_t> boundsIndices
+			{
+				0, 1, 2, 3, 4, 5, 6, 7,
+				0, 2, 1, 3, 4, 6, 5, 7,
+				0, 4, 1, 5, 2, 6, 3, 7
+			};
+
+			boundsVertexBufferSize = { sizeof(glm::vec3) * boundsVertices.size() };
+			boundsIndexBufferSize = { sizeof(uint16_t) * boundsIndices.size() };
+
+			VkBufferCreateInfo boundsBufferInfo
+			{
+				.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+				.size = boundsVertexBufferSize + boundsIndexBufferSize,
+				.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT
+			};
+
+			VmaAllocationCreateInfo boundsBufferAllocationInfo
+			{
+				.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_ALLOW_TRANSFER_INSTEAD_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
+				.usage = VMA_MEMORY_USAGE_AUTO
+			};
+
+			VmaAllocationInfo boundsBufferAllocationProperties{};
+
+			check(vmaCreateBuffer(allocator, &boundsBufferInfo, &boundsBufferAllocationInfo, &boundsBuffer, &boundsBufferAllocation, &boundsBufferAllocationProperties), "Unable to create bounds buffer");
+
+			memcpy(boundsBufferAllocationProperties.pMappedData, boundsVertices.data(), boundsVertexBufferSize);
+			memcpy(((char*)boundsBufferAllocationProperties.pMappedData) + boundsVertexBufferSize, boundsIndices.data(), boundsIndexBufferSize);
+
+			vBufferSize = { sizeof(MarkerParticle) * simulator->markerParticles.size() };
 			vertexCount = { simulator->markerParticles.size() };
 
 			for (auto i = 0; i < maxFramesInFlight; i++)
@@ -418,7 +473,6 @@ class Application
 				};
 
 				check(vmaCreateBuffer(allocator, &tempBufferInfo, &tempBufferAllocationInfo, &vTempBuffers[i], &vTempBufferAllocations[i], &vTempBufferAllocationProperties[i]), "Unable to create vertex staging buffer");
-				// TODO: Do I need to memcpy here?
 
 				// Vertex buffer
 				VkBufferCreateInfo vBufferInfo
@@ -512,16 +566,23 @@ class Application
 				.compilerOptionEntryCount{ uint32_t(slangOptions.size()) } 
 			};
 
-			// Load shader
+			// Load shaders
 			Slang::ComPtr<slang::ISession> slangSession;
 			slangGlobalSession->createSession(slangSessionDesc, slangSession.writeRef());
-			Slang::ComPtr<slang::IModule> slangModule{ slangSession->loadModuleFromSource("point cloud", "assets/shader.slang", nullptr, nullptr) }; // TODO: Changed moduleName
+			Slang::ComPtr<slang::IModule> pointsSlangModule{ slangSession->loadModuleFromSource("point cloud", "assets/pointsShader.slang", nullptr, nullptr) };
+			Slang::ComPtr<slang::IModule> linesSlangModule{ slangSession->loadModuleFromSource("lines", "assets/linesShader.slang", nullptr, nullptr) };
 
+			// Compile points shader
 			Slang::ComPtr<ISlangBlob> spirv;
-			slangModule->getTargetCode(0, spirv.writeRef());
+			pointsSlangModule->getTargetCode(0, spirv.writeRef());
 
 			VkShaderModuleCreateInfo shaderModuleInfo{ .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = spirv->getBufferSize(), .pCode = (uint32_t*)spirv->getBufferPointer() };
-			check(vkCreateShaderModule(device, &shaderModuleInfo, nullptr, &shaderModule), "Unable to create shader module");
+			check(vkCreateShaderModule(device, &shaderModuleInfo, nullptr, &pointsShaderModule), "Unable to create points shader module");
+
+			// Compile lines shader
+			pointsSlangModule->getTargetCode(0, spirv.writeRef());
+
+			check(vkCreateShaderModule(device, &shaderModuleInfo, nullptr, &linesShaderModule), "Unable to create points shader module");
 		}
 
 		void createPipeline()
@@ -538,10 +599,15 @@ class Application
 			check(vkCreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, &pipelineLayout), "Unable to create pipeline layout");
 
 			// Define shader stages and vertex data properties
-			std::vector<VkPipelineShaderStageCreateInfo> shaderStages
+			std::vector<VkPipelineShaderStageCreateInfo> pointsShaderStages
 			{
-				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = shaderModule, .pName = "main" },
-				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = shaderModule, .pName = "main" }
+				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = pointsShaderModule, .pName = "main" },
+				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = pointsShaderModule, .pName = "main" }
+			};
+			std::vector<VkPipelineShaderStageCreateInfo> linesShaderStages
+			{
+				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = linesShaderModule, .pName = "main" },
+				{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = linesShaderModule, .pName = "main" }
 			};
 			VkVertexInputBindingDescription vertexBinding{ .binding = 0, .stride = sizeof(MarkerParticle), .inputRate = VK_VERTEX_INPUT_RATE_VERTEX };
 			std::vector<VkVertexInputAttributeDescription> vertexAttributes // TODO: Keep as vector in case I add more attributes later
@@ -558,9 +624,14 @@ class Application
 			};
 
 			// Set primitive type
-			VkPipelineInputAssemblyStateCreateInfo inputAssemblyState{
+			VkPipelineInputAssemblyStateCreateInfo pointsInputAssemblyState{
 				.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, 
-				.topology = VK_PRIMITIVE_TOPOLOGY_POINT_LIST // TODO: Changed to point cloud; might need to change other things later
+				.topology = VK_PRIMITIVE_TOPOLOGY_POINT_LIST
+			};
+
+			VkPipelineInputAssemblyStateCreateInfo linesInputAssemblyState{
+				.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+				.topology = VK_PRIMITIVE_TOPOLOGY_LINE_LIST
 			};
 
 			// Set dynamic states for viewport and scissor
@@ -606,13 +677,13 @@ class Application
 				.depthAttachmentFormat = depthFormat
 			};
 
-			VkGraphicsPipelineCreateInfo pipelineInfo{
+			VkGraphicsPipelineCreateInfo pointsPipelineInfo{
 				.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
 				.pNext = &renderingInfo,
 				.stageCount = 2,
-				.pStages = shaderStages.data(),
+				.pStages = pointsShaderStages.data(),
 				.pVertexInputState = &vertexInputState,
-				.pInputAssemblyState = &inputAssemblyState,
+				.pInputAssemblyState = &pointsInputAssemblyState,
 				.pViewportState = &viewportState,
 				.pRasterizationState = &rasterizationState,
 				.pMultisampleState = &multisampleState,
@@ -622,7 +693,33 @@ class Application
 				.layout = pipelineLayout
 			};
 
-			check(vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline), "Unable to create graphics pipeline");
+			VkGraphicsPipelineCreateInfo linesPipelineInfo{
+				.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+				.pNext = &renderingInfo,
+				.stageCount = 2,
+				.pStages = linesShaderStages.data(),
+				.pVertexInputState = &vertexInputState,
+				.pInputAssemblyState = &linesInputAssemblyState,
+				.pViewportState = &viewportState,
+				.pRasterizationState = &rasterizationState,
+				.pMultisampleState = &multisampleState,
+				.pDepthStencilState = &depthStencilState,
+				.pColorBlendState = &colorBlendState,
+				.pDynamicState = &dynamicState,
+				.layout = pipelineLayout
+			};
+
+			std::vector<VkGraphicsPipelineCreateInfo> pipelineInfos
+			{
+				pointsPipelineInfo, linesPipelineInfo
+			};
+
+			std::array<VkPipeline, 2> pipelines;
+
+			check(vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 2, pipelineInfos.data(), nullptr, pipelines.data()), "Unable to create graphics pipelines");
+
+			pointsPipeline = pipelines[0];
+			linesPipeline = pipelines[1];
 		}
 
 		void initSimulator()
@@ -733,6 +830,25 @@ class Application
 				};
 				vkCmdCopyBuffer(commandBuffer, vTempBuffers[frameIndex], vBuffers[frameIndex], 1, &copyRegion);
 
+				// Barrier for temp to vBuffer transfer
+				VkBufferMemoryBarrier2 barrierCopy
+				{
+					.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
+					.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+					.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+					.dstStageMask = VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT,
+					.dstAccessMask = VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT,
+					.buffer = vBuffers[frameIndex],
+					.offset = 0,
+					.size = VK_WHOLE_SIZE
+				};
+				VkDependencyInfo barrierCopyDependencyInfo{
+					.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+					.bufferMemoryBarrierCount = 1,
+					.pBufferMemoryBarriers = &barrierCopy
+				};
+				vkCmdPipelineBarrier2(commandBuffer, &barrierCopyDependencyInfo);
+
 				// Start rendering
 				VkRenderingAttachmentInfo colorAttachmentInfo
 				{
@@ -776,21 +892,8 @@ class Application
 				VkRect2D scissor{ .extent{ .width = static_cast<uint32_t>(windowSize.x), .height = static_cast<uint32_t>(windowSize.y) } };
 				vkCmdSetScissor(commandBuffer, 0, 1, &scissor); // TODO: Check if swapped order broke anything; I don't think it should though.
 
-				// Barrier for temp to vBuffer transfer
-				VkBufferMemoryBarrier2 barrierCopy
-				{
-					.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
-					.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-					.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
-					.dstStageMask = VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT,
-					.dstAccessMask = VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT,
-					.buffer = vBuffers[frameIndex],
-					.offset = 0,
-					.size = VK_WHOLE_SIZE
-				};
-
-				// Bind objects and draw
-				vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+				// Draw particles
+				vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pointsPipeline);
 
 				VkDeviceSize vOffset{ 0 };
 
@@ -798,6 +901,14 @@ class Application
 				vkCmdPushConstants(commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(VkDeviceAddress), &shaderDataBuffers[frameIndex].deviceAddress);
 
 				vkCmdDraw(commandBuffer, vertexCount, 1, 0, 0);
+
+				// Draw bounds
+				vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, linesPipeline);
+
+				vkCmdBindVertexBuffers(commandBuffer, 0, 1, &boundsBuffer, &vOffset);
+				vkCmdBindIndexBuffer(commandBuffer, boundsBuffer, boundsVertexBufferSize, VK_INDEX_TYPE_UINT16);
+
+				vkCmdDrawIndexed(commandBuffer, 24, 1, 0, 0, 0);
 
 				vkCmdEndRendering(commandBuffer);
 
@@ -998,12 +1109,15 @@ class Application
 			{
 				vmaDestroyBuffer(allocator, vTempBuffers[i], vTempBufferAllocations[i]);
 			}
+			vmaDestroyBuffer(allocator, boundsBuffer, boundsBufferAllocation);
 			vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
-			vkDestroyPipeline(device, pipeline, nullptr);
+			vkDestroyPipeline(device, pointsPipeline, nullptr);
+			vkDestroyPipeline(device, linesPipeline, nullptr);
 			vkDestroySwapchainKHR(device, swapchain, nullptr);
 			vkDestroySurfaceKHR(instance, surface, nullptr);
 			vkDestroyCommandPool(device, commandPool, nullptr);
-			vkDestroyShaderModule(device, shaderModule, nullptr);
+			vkDestroyShaderModule(device, pointsShaderModule, nullptr);
+			vkDestroyShaderModule(device, linesShaderModule, nullptr);
 			vmaDestroyAllocator(allocator);
 			SDL_DestroyWindow(window);
 			SDL_QuitSubSystem(SDL_INIT_VIDEO);

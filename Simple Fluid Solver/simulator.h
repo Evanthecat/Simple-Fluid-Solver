@@ -38,7 +38,7 @@ class Simulator
     
         double density = 1.0;
     
-        double pAtm = 1.0; // Change later
+        double pAtm = 1.0; // TODO: Change later
 
         // Time
         double deltaT = 0.1;
@@ -350,7 +350,8 @@ class Simulator
         {
             double margin = 0.25;
             double size = 10;
-            double gap = (1 - 2 * margin) / size;
+            double scale = 5;
+            double gap = (1 - 2 * margin) * scale / size;
 
             // Add marker particles
             for (int i = 0; i < size; i++)
@@ -929,9 +930,10 @@ class Simulator
                 
                 if (cell.second->pos.x - 1 >= xMin)
                 {
-                    divergence -= cell.second->u.x;
+                    divergence -= cell.second->u.x; 
                 }
 
+                // TODO: Hash table lookups can be replaced with simple checks to save performance
                 if (grid.count(hashFunction(currentCellX + 1, currentCellY, currentCellZ)) && grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)]->cellType != "solid")
                 {
                     divergence += grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)]->u.x;
@@ -959,10 +961,6 @@ class Simulator
 
                 i++;
             }
-            std::cout << "Stuff" << std::endl;
-            std::cout << A << " " << std::endl;
-            std::cout << std::endl;
-            std::cout << B << " " << std::endl;
             Eigen::ConjugateGradient<Eigen::SparseMatrix<double>, Eigen::Lower | Eigen::Upper> cg;
             cg.compute(A);
             P = cg.solve(B);
@@ -973,6 +971,13 @@ class Simulator
                 {
                     cell.second->p = P[cell.second->tempInt];
                 }
+                else if (cell.second->cellType == "air")
+                {
+                    cell.second->p = pAtm;
+                }
+                // TODO: Something to consider: maybe air cells should have a default pressure of pATM
+                // Doing so makes the first frame work, but not the rest
+                // I suspect it is because particles are now in multiple cells - different type of interaction
             }
         }
 
@@ -1022,6 +1027,51 @@ class Simulator
                             cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p);
                     }
                 }
+            }
+
+            // Test
+            for (auto& cell : grid)
+            {
+                if (cell.second->cellType != "fluid")
+                {
+                    continue;
+                }
+
+                //double divergence = 0;
+
+                //if (cell.second->pos.x - 1 >= xMin)
+                //{
+                //    divergence -= cell.second->u.x;
+                //}
+
+                //// TODO: Hash table lookups can be replaced with simple checks to save performance
+                //if (grid.count(hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid")
+                //{
+                //    divergence += grid[hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)]->u.x;
+                //}
+
+                //if (cell.second->pos.y - 1 >= yMin)
+                //{
+                //    divergence -= cell.second->u.y;
+                //}
+                //if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)]->cellType != "solid")
+                //{
+                //    divergence += grid[hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)]->u.y;
+                //}
+
+                //if (cell.second->pos.z - 1 >= zMin)
+                //{
+                //    divergence -= cell.second->u.z;
+                //}
+                //if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)]->cellType != "solid")
+                //{
+                //    divergence += grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)]->u.z;
+                //}
+
+                //if (divergence != 0)
+                //{
+                //    std::cout << divergence << std::endl;
+                //}
             }
         }
 

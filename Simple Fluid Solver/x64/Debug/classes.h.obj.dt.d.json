@@ -93,12 +93,14 @@
             "c:\\program files (x86)\\windows kits\\10\\include\\10.0.26100.0\\ucrt\\corecrt_memory.h",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\tuple",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\xpolymorphic_allocator.h",
+            "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\set",
+            "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\xtree",
+            "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\xnode_handle.h",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\unordered_map",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\xhash",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\cmath",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\list",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\xbit_ops.h",
-            "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\xnode_handle.h",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\algorithm",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\__msvc_heap_algorithms.hpp",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\__msvc_int128.hpp",
@@ -294,7 +296,6 @@
             "c:\\users\\xinli_\\downloads\\coding\\simple fluid solver\\simple fluid solver\\external libraries\\eigen\\eigen\\src\\core\\util\\reenablestupidwarnings.h",
             "c:\\users\\xinli_\\downloads\\coding\\simple fluid solver\\simple fluid solver\\external libraries\\eigen\\eigen\\src\\core\\util\\disablestupidwarnings.h",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\map",
-            "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\xtree",
             "c:\\program files\\microsoft visual studio\\18\\community\\vc\\tools\\msvc\\14.52.37025\\include\\numeric",
             "c:\\users\\xinli_\\downloads\\coding\\simple fluid solver\\simple fluid solver\\external libraries\\eigen\\eigen\\src\\sparsecore\\sparseutil.h",
             "c:\\users\\xinli_\\downloads\\coding\\simple fluid solver\\simple fluid solver\\external libraries\\eigen\\eigen\\src\\sparsecore\\internalheadercheck.h",
@@ -534,7 +535,8 @@
             "c:\\users\\xinli_\\downloads\\coding\\simple fluid solver\\simple fluid solver\\external libraries\\vulkan\\include\\glm\\detail\\setup.hpp",
             "c:\\users\\xinli_\\downloads\\coding\\simple fluid solver\\simple fluid solver\\external libraries\\vulkan\\include\\glm\\detail\\type_half.inl",
             "c:\\users\\xinli_\\downloads\\coding\\simple fluid solver\\simple fluid solver\\external libraries\\vulkan\\include\\glm\\integer.hpp",
-            "c:\\users\\xinli_\\downloads\\coding\\simple fluid solver\\simple fluid solver\\external libraries\\vulkan\\include\\glm\\detail\\func_integer.inl"
+            "c:\\users\\xinli_\\downloads\\coding\\simple fluid solver\\simple fluid solver\\external libraries\\vulkan\\include\\glm\\detail\\func_integer.inl",
+            "c:\\users\\xinli_\\downloads\\coding\\simple fluid solver\\simple fluid solver\\external libraries\\skahashmap\\flat_hash_map.hpp"
         ],
         "ImportedModules": [],
         "ImportedHeaderUnits": []
