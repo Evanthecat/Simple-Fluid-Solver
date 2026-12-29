@@ -928,13 +928,15 @@ class Simulator
 
                 double divergence = 0.0;
                 
+                // TODO: These checks should be correct, but for some reason, removing the "=" results in more realistic behavior
                 if (cell.second->pos.x - 1 >= xMin)
                 {
                     divergence -= cell.second->u.x; 
                 }
 
                 // TODO: Hash table lookups can be replaced with simple checks to save performance
-                if (grid.count(hashFunction(currentCellX + 1, currentCellY, currentCellZ)) && grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)]->cellType != "solid")
+                // Because this is a fluid cell, as long as the cell isn't solid, the cell should exist
+                if (cell.second->pos.x + 1 <= xMax)
                 {
                     divergence += grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)]->u.x;
                 }
@@ -943,7 +945,7 @@ class Simulator
                 {
                     divergence -= cell.second->u.y;
                 }
-                if (grid.count(hashFunction(currentCellX, currentCellY + 1, currentCellZ)) && grid[hashFunction(currentCellX, currentCellY + 1, currentCellZ)]->cellType != "solid")
+                if (cell.second->pos.y + 1 <= yMax)
                 {
                     divergence += grid[hashFunction(currentCellX, currentCellY + 1, currentCellZ)]->u.y;
                 }
@@ -952,7 +954,7 @@ class Simulator
                 {
                     divergence -= cell.second->u.z;
                 }
-                if (grid.count(hashFunction(currentCellX, currentCellY, currentCellZ + 1)) && grid[hashFunction(currentCellX, currentCellY, currentCellZ + 1)]->cellType != "solid")
+                if (cell.second->pos.z + 1 <= zMax)
                 {
                     divergence += grid[hashFunction(currentCellX, currentCellY, currentCellZ + 1)]->u.z;
                 }
