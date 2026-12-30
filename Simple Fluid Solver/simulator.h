@@ -455,7 +455,7 @@ class Simulator
 
                 if (!grid.count(cellKey))
                 {
-                    if (xMin <= particleCellX && particleCellX <= xMax && yMin <= particleCellY && particleCellY <= yMax && zMin <= particleCellZ && particleCellZ <= zMax)
+                    if (xMin <= particleCellX && particleCellX < xMax && yMin <= particleCellY && particleCellY < yMax && zMin <= particleCellZ && particleCellZ < zMax)
                     {
                         Cell* newCell = new Cell({ particleCellX, particleCellY, particleCellZ }, "fluid", 0);
                         grid.insert(std::make_pair(
@@ -558,7 +558,7 @@ class Simulator
                             }
 
                             std::string newCellType = "solid";
-                            if (xMin <= neighborX && neighborX <= xMax && yMin <= neighborY && neighborY <= yMax && zMin <= neighborZ && neighborZ <= zMax)
+                            if (xMin <= neighborX && neighborX < xMax && yMin <= neighborY && neighborY < yMax && zMin <= neighborZ && neighborZ < zMax)
                             {
                                 newCellType = "air";
                             }
@@ -929,14 +929,12 @@ class Simulator
                 double divergence = 0.0;
                 
                 // TODO: These checks should be correct, but for some reason, removing the "=" results in more realistic behavior
+                // Because this is a fluid cell, as long as the cell isn't solid, the cell should exist
                 if (cell.second->pos.x - 1 >= xMin)
                 {
                     divergence -= cell.second->u.x; 
                 }
-
-                // TODO: Hash table lookups can be replaced with simple checks to save performance
-                // Because this is a fluid cell, as long as the cell isn't solid, the cell should exist
-                if (cell.second->pos.x + 1 <= xMax)
+                if (cell.second->pos.x + 1 < xMax)
                 {
                     divergence += grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)]->u.x;
                 }
@@ -945,7 +943,7 @@ class Simulator
                 {
                     divergence -= cell.second->u.y;
                 }
-                if (cell.second->pos.y + 1 <= yMax)
+                if (cell.second->pos.y + 1 < yMax)
                 {
                     divergence += grid[hashFunction(currentCellX, currentCellY + 1, currentCellZ)]->u.y;
                 }
@@ -954,7 +952,7 @@ class Simulator
                 {
                     divergence -= cell.second->u.z;
                 }
-                if (cell.second->pos.z + 1 <= zMax)
+                if (cell.second->pos.z + 1 < zMax)
                 {
                     divergence += grid[hashFunction(currentCellX, currentCellY, currentCellZ + 1)]->u.z;
                 }
@@ -1149,24 +1147,27 @@ class Simulator
                 if (cell.second->cellType != "solid")
                 {
                     // This will only catch border velocities on the simulation borders. This is necessary due to the way solids are handled in the dynamic grid update (they kind of pop in and out of existence). Don't know if that's a bug or a feature.
-                    if (cell.second->pos.x - 1 < xMin) { cell.second->u.x = 0.0; }
-                    if (cell.second->pos.y - 1 < yMin) { cell.second->u.y = 0.0; }
-                    if (cell.second->pos.z - 1 < zMin) { cell.second->u.z = 0.0; }
+                    if (cell.second->pos.x - 1 < xMin && cell.second->u.x < 0) { cell.second->u.x = 0.0; }
+                    if (cell.second->pos.y - 1 < yMin && cell.second->u.y < 0) { cell.second->u.y = 0.0; }
+                    if (cell.second->pos.z - 1 < zMin && cell.second->u.z < 0) { cell.second->u.z = 0.0; }
                 }
                 else {
                     // TODO: Abstract or optimize this long expression
                     if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) &&
-                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid")
+                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid" &&
+                        cell.second->u.x > 0)
                     {
                         cell.second->u.x = 0.0;
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) &&
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid")
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid" &&
+                        cell.second->u.y > 0)
                     {
                         cell.second->u.y = 0.0;
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) &&
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid")
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid" &&
+                        cell.second->u.z > 0)
                     {
                         cell.second->u.z = 0.0;
                     }
