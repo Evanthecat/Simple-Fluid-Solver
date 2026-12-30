@@ -19,6 +19,13 @@ struct ShaderData
     float4x4 projection;
     float4x4 view;
     float4x4 rotation;
+
+    int xMin;
+    int xMax;
+    int yMin;
+    int yMax;
+    int zMin;
+    int zMax;
 };
 
 [shader("vertex")]

@@ -250,7 +250,7 @@ class Simulator
             int k = static_cast<int>(floor(z));
     
             double sum = 0.0;
-            double totalWeight = 0.0; // TODO: Maybe check later on because this could result in a divide by zero error
+            double totalWeight = 0.0;
 
             // TODO: Potential bug with boundary velocities not being enforced on non-existent solid cells
             if (grid.count(hashFunction(i, j, k)))
@@ -344,7 +344,8 @@ class Simulator
                 }
             }
     
-            return sum / totalWeight;
+            // Check for divide by zero error
+            return totalWeight == 0 ? 0.0 : sum / totalWeight;
         }
 
         void init()
@@ -1103,9 +1104,24 @@ class Simulator
             {
                 if (cell.second->cellType != "solid")
                 {
-                    if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType == "solid" && cell.second->u.x < 0) { cell.second->u.x = 0.0; }
-                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType == "solid" && cell.second->u.y < 0) { cell.second->u.y = 0.0; }
-                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) && grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType == "solid" && cell.second->u.z < 0) { cell.second->u.z = 0.0; }
+                    if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) && 
+                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType == "solid" && 
+                        cell.second->u.x < 0) 
+                    {
+                        cell.second->u.x = 0.0;
+                    }
+                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) && 
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType == "solid" && 
+                        cell.second->u.y < 0)
+                    {
+                        cell.second->u.y = 0.0;
+                    }
+                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) &&
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType == "solid" &&
+                        cell.second->u.z < 0)
+                    {
+                        cell.second->u.z = 0.0;
+                    }
                 }
                 else {
                     // TODO: Abstract or optimize this long expression

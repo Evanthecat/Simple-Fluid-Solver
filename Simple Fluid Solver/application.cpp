@@ -23,6 +23,13 @@ struct ShaderData
 	glm::mat4 projection;
 	glm::mat4 view;
 	glm::mat4 rotation;
+
+	int xMin;
+	int xMax;
+	int yMin;
+	int yMax;
+	int zMin;
+	int zMax;
 } shaderData{};
 struct ShaderDataBuffer
 {
@@ -162,6 +169,9 @@ class Application
 
 		// Simulator
 		Simulator* simulator;
+
+		// Controls
+		bool simulatorPaused = false;
 	public:
 		void initInstance()
 		{
@@ -417,10 +427,10 @@ class Application
 			// Bounds buffer
 			std::vector<glm::vec3> boundsVertices
 			{
-				{ xMin * h, yMin * h, zMin * h }, { xMax * h, yMin * h, zMin * h },
-				{ xMin * h, yMax * h, zMin * h }, { xMax * h, yMax * h, zMin * h },
-				{ xMin * h, yMin * h, zMax * h }, { xMax * h, yMin * h, zMax * h },
-				{ xMin * h, yMax * h, zMax * h }, { xMax * h, yMax * h, zMax * h },
+				{ 0.0, 0.0, 0.0 }, { h, 0.0, 0.0 },
+				{ 0.0 * h, h, 0.0 }, { h, h, 0.0 },
+				{ 0.0 * h, 0.0, h }, { h, 0.0, h },
+				{ 0.0, h, h }, { h, h, h },
 			};
 
 			std::vector<uint16_t> boundsIndices
@@ -512,6 +522,13 @@ class Application
 				};
 				shaderDataBuffers[i].deviceAddress = vkGetBufferDeviceAddress(device, &uBufferBdaInfo);
 			}
+
+			shaderData.xMin = xMin;
+			shaderData.xMax = xMax;
+			shaderData.yMin = yMin;
+			shaderData.yMax = yMax;
+			shaderData.zMin = zMin;
+			shaderData.zMax = zMax;
 		}
 
 		void initSyncObjects()
@@ -580,9 +597,10 @@ class Application
 			check(vkCreateShaderModule(device, &shaderModuleInfo, nullptr, &pointsShaderModule), "Unable to create points shader module");
 
 			// Compile lines shader
-			pointsSlangModule->getTargetCode(0, spirv.writeRef());
+			linesSlangModule->getTargetCode(0, spirv.writeRef());
 
-			check(vkCreateShaderModule(device, &shaderModuleInfo, nullptr, &linesShaderModule), "Unable to create points shader module");
+			shaderModuleInfo = { .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = spirv->getBufferSize(), .pCode = (uint32_t*)spirv->getBufferPointer() };
+			check(vkCreateShaderModule(device, &shaderModuleInfo, nullptr, &linesShaderModule), "Unable to create lines shader module");
 		}
 
 		void createPipeline()
@@ -999,6 +1017,11 @@ class Application
 					if (event.type == SDL_EVENT_MOUSE_WHEEL) {
 						cameraPosition.z += (float)event.wheel.y * elapsedTime * 100.0f;
 					}
+					if (event.type == SDL_EVENT_KEY_DOWN) {
+						if (event.key.key == SDLK_P) {
+							simulatorPaused = !simulatorPaused;
+						}
+					}
 					// Window resize
 					if (event.type == SDL_EVENT_WINDOW_RESIZED)
 					{
@@ -1007,8 +1030,10 @@ class Application
 				}
 
 				// TODO: Update simulator (temp code since technically Vulkan always displays the LAST simulation update)
-				// TODO: This also causes extreme lag, so fix that too
-				simulator->update(elapsedTime);
+				if (!simulatorPaused)
+				{
+					simulator->update(elapsedTime);
+				}
 
 				// Recreate swapchain on window resize
 				if (updateSwapchain)
