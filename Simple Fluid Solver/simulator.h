@@ -975,38 +975,58 @@ class Simulator
                 {
                     cell.second->p = pAtm;
                 }
-                // TODO: Something to consider: maybe air cells should have a default pressure of pATM
-                // Doing so makes the first frame work, but not the rest
-                // I suspect it is because particles are now in multiple cells - different type of interaction
             }
         }
 
         void applyPressure()
         {
-            //  Apply pressure or Section 4.1 Step 3e
+            // Apply pressure or Section 4.1 Step 3e
             // TODO: Maybe abstract pressure divergence
             for (auto& cell : grid)
             {
                 if (cell.second->cellType == "fluid")
                 {
-                    // Note: Will only catch the simulation bounds
-                    if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) &&
-                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid")
+                    if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)))
                     {
-                        cell.second->u.x -= deltaT / (density * h) * (
-                            cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p);
+                        if (grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid")
+                        {
+                            cell.second->u.x -= deltaT / (density * h) * (
+                                cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p);
+                            //std::cout << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " x " << deltaT / (density * h) * (
+                            //    cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p) << std::endl;
+                        }
                     }
-                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) &&
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid")
-                    {
-                        cell.second->u.y -= deltaT / (density * h) * (
-                            cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p);
+                    else {
+                        cell.second->u.x -= deltaT / (density * h) * cell.second->p;
+                        //std::cout << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " x " << deltaT / (density * h) * cell.second->p << std::endl;
                     }
-                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) &&
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid")
+                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)))
                     {
-                        cell.second->u.z -= deltaT / (density * h) * (
-                            cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p);
+                        if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid")
+                        {
+                            cell.second->u.y -= deltaT / (density * h) * (
+                                cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p);
+                            //std::cout << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " y " << deltaT / (density * h) * (
+                            //    cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p) << std::endl;
+                        }
+                    }
+                    else {
+                        cell.second->u.y -= deltaT / (density * h) * cell.second->p;
+                        //std::cout << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " y " << deltaT / (density * h) * cell.second->p << std::endl;
+                    }
+                    if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)))
+                    {
+                        if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid")
+                        {
+                            cell.second->u.z -= deltaT / (density * h) * (
+                                cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p);
+                            //std::cout << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " z " << deltaT / (density * h) * (
+                            //    cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p) << std::endl;
+                        }
+                    }
+                    else {
+                        cell.second->u.z -= deltaT / (density * h) * cell.second->p;
+                        //std::cout << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " z " << deltaT / (density * h) * cell.second->p << std::endl;
                     }
                 }
                 else if (cell.second->cellType == "air")
@@ -1016,18 +1036,24 @@ class Simulator
                     {
                         cell.second->u.x -= deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p);
+                        //std::cout << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " x " << deltaT / (density * h) * (
+                        //    cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p) << std::endl;
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) &&
                         grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType == "fluid")
                     {
                         cell.second->u.y -= deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p);
+                        //std::cout << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " y " << deltaT / (density * h) * (
+                        //    cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p) << std::endl;
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) &&
                         grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType == "fluid")
                     {
                         cell.second->u.z -= deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p);
+                        //std::cout << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " z " << deltaT / (density * h) * (
+                        //    cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p) << std::endl;
                     }
                 }
             }
@@ -1169,9 +1195,9 @@ class Simulator
                 updateGrid();
                 applyConvection();
                 applyExternalForces();
-                applyViscosity();
+                //applyViscosity();
                 calculatePressure();
-                applyPressure(); // TODO: Fix error where enabling this leads to buildup of pressure and velocity
+                applyPressure();
                 extrapolateFluidVelocities(); // TODO: Optimize this
                 setBoundaryVelocities();
 
