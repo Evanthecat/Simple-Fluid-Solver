@@ -464,9 +464,9 @@ class Simulator
             // Update cells that currently have fluid in them
             for (auto& particle : markerParticles)
             {
-                int particleCellX = int(particle.pos.x); // TODO: casting?
-                int particleCellY = int(particle.pos.y); // TODO: Also make sure that world/cell space choice is consistent
-                int particleCellZ = int(particle.pos.z);
+                int particleCellX = static_cast<int>(std::floor(particle.pos.x));
+                int particleCellY = static_cast<int>(std::floor(particle.pos.y)); // TODO: Also make sure that world/cell space choice is consistent
+                int particleCellZ = static_cast<int>(std::floor(particle.pos.z));
 
                 int cellKey = hashFunction(particleCellX, particleCellY, particleCellZ);
 

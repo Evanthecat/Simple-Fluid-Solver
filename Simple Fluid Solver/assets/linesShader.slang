@@ -26,6 +26,7 @@ struct ShaderData
 
 // Uses scalar data layout for alignment with c++ vector
 // TODO: Add feature to Vulkan to stop validation error
+// TODO: I didn't know where to put this, so I'm putting it here: Fix bug where the broken end of the simulation leads to a crash when cells are visible
 StructuredBuffer<int3, ScalarDataLayout> cellPositions;
 StructuredBuffer<uint, ScalarDataLayout> cellTypes;
 
