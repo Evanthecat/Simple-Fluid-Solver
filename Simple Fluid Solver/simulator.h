@@ -76,49 +76,54 @@ class Simulator
     
         // Assuming z is up/down
         glm::vec3 calculateViscosity(int x, int y, int z, double deltaT, double kinematicViscosity) {
-            bool currentIsFluid = grid[hashFunction(x, y, z)]->cellType == "fluid";
+            bool currentIsFluid = grid[hashFunction(x, y, z)]->cellType == FLUID;
             double sumX = 0.0;
     
             // TODO: Optimize this later and compact it
             // Calculate Laplacian
             if (grid.count(hashFunction(x + 1, y, z)))
             {
-                if (currentIsFluid || grid[hashFunction(x + 1, y, z)]->cellType == "fluid")
+                if (currentIsFluid || grid[hashFunction(x + 1, y, z)]->cellType == FLUID)
                 {
                     sumX += grid[hashFunction(x + 1, y, z)]->u.x;
                 }
             }
             if (grid.count(hashFunction(x - 1, y, z)))
             {
-                if (grid[hashFunction(x - 1, y, z)]->cellType == "fluid" || grid.count(hashFunction(x - 2, y, z)) && grid[hashFunction(x - 2, y, z)]->cellType == "fluid")
+                if (grid[hashFunction(x - 1, y, z)]->cellType == FLUID || grid.count(hashFunction(x - 2, y, z)) && 
+                    grid[hashFunction(x - 2, y, z)]->cellType == FLUID)
                 {
                     sumX += grid[hashFunction(x - 1, y, z)]->u.x;
                 }
             }
             if (grid.count(hashFunction(x, y + 1, z)))
             {
-                if (grid[hashFunction(x, y + 1, z)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y + 1, z)) && grid[hashFunction(x - 1, y + 1, z)]->cellType == "fluid")
+                if (grid[hashFunction(x, y + 1, z)]->cellType == FLUID || grid.count(hashFunction(x - 1, y + 1, z)) && 
+                    grid[hashFunction(x - 1, y + 1, z)]->cellType == FLUID)
                 {
                     sumX += grid[hashFunction(x, y + 1, z)]->u.x;
                 }
             }
             if (grid.count(hashFunction(x, y - 1, z)))
             {
-                if (grid[hashFunction(x, y - 1, z)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y - 1, z)) && grid[hashFunction(x - 1, y - 1, z)]->cellType == "fluid")
+                if (grid[hashFunction(x, y - 1, z)]->cellType == FLUID || grid.count(hashFunction(x - 1, y - 1, z)) && 
+                    grid[hashFunction(x - 1, y - 1, z)]->cellType == FLUID)
                 {
                     sumX += grid[hashFunction(x, y - 1, z)]->u.x;
                 }
             }
             if (grid.count(hashFunction(x, y, z + 1)))
             {
-                if (grid[hashFunction(x, y, z + 1)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y, z + 1)) && grid[hashFunction(x - 1, y, z + 1)]->cellType == "fluid")
+                if (grid[hashFunction(x, y, z + 1)]->cellType == FLUID || grid.count(hashFunction(x - 1, y, z + 1)) && 
+                    grid[hashFunction(x - 1, y, z + 1)]->cellType == FLUID)
                 {
                     sumX += grid[hashFunction(x, y, z + 1)]->u.x;
                 }
             }
             if (grid.count(hashFunction(x, y, z - 1)))
             {
-                if (grid[hashFunction(x, y, z - 1)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y, z - 1)) && grid[hashFunction(x - 1, y, z - 1)]->cellType == "fluid")
+                if (grid[hashFunction(x, y, z - 1)]->cellType == FLUID || grid.count(hashFunction(x - 1, y, z - 1)) && 
+                    grid[hashFunction(x - 1, y, z - 1)]->cellType == FLUID)
                 {
                     sumX += grid[hashFunction(x, y, z - 1)]->u.x;
                 }
@@ -130,42 +135,47 @@ class Simulator
     
             if (grid.count(hashFunction(x, y + 1, z)))
             {
-                if (currentIsFluid || grid[hashFunction(x, y + 1, z)]->cellType == "fluid")
+                if (currentIsFluid || grid[hashFunction(x, y + 1, z)]->cellType == FLUID)
                 {
                     sumY += grid[hashFunction(x, y + 1, z)]->u.y;
                 }
             }
             if (grid.count(hashFunction(x, y - 1, z)))
             {
-                if (grid[hashFunction(x, y - 1, z)]->cellType == "fluid" || grid.count(hashFunction(x, y - 2, z)) && grid[hashFunction(x, y - 2, z)]->cellType == "fluid")
+                if (grid[hashFunction(x, y - 1, z)]->cellType == FLUID || grid.count(hashFunction(x, y - 2, z)) && 
+                    grid[hashFunction(x, y - 2, z)]->cellType == FLUID)
                 {
                     sumY += grid[hashFunction(x, y - 1, z)]->u.y;
                 }
             }
             if (grid.count(hashFunction(x + 1, y, z)))
             {
-                if (grid[hashFunction(x + 1, y, z)]->cellType == "fluid" || grid.count(hashFunction(x + 1, y - 1, z)) && grid[hashFunction(x + 1, y - 1, z)]->cellType == "fluid")
+                if (grid[hashFunction(x + 1, y, z)]->cellType == FLUID || grid.count(hashFunction(x + 1, y - 1, z)) && 
+                    grid[hashFunction(x + 1, y - 1, z)]->cellType == FLUID)
                 {
                     sumY += grid[hashFunction(x + 1, y, z)]->u.y;
                 }
             }
             if (grid.count(hashFunction(x - 1, y, z)))
             {
-                if (grid[hashFunction(x - 1, y, z)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y - 1, z)) && grid[hashFunction(x - 1, y - 1, z)]->cellType == "fluid")
+                if (grid[hashFunction(x - 1, y, z)]->cellType == FLUID || grid.count(hashFunction(x - 1, y - 1, z)) && 
+                    grid[hashFunction(x - 1, y - 1, z)]->cellType == FLUID)
                 {
                     sumY += grid[hashFunction(x - 1, y, z)]->u.y;
                 }
             }
             if (grid.count(hashFunction(x, y, z + 1)))
             {
-                if (grid[hashFunction(x, y, z + 1)]->cellType == "fluid" || grid.count(hashFunction(x, y - 1, z + 1)) && grid[hashFunction(x, y - 1, z + 1)]->cellType == "fluid")
+                if (grid[hashFunction(x, y, z + 1)]->cellType == FLUID || grid.count(hashFunction(x, y - 1, z + 1)) && 
+                    grid[hashFunction(x, y - 1, z + 1)]->cellType == FLUID)
                 {
                     sumY += grid[hashFunction(x, y, z + 1)]->u.y;
                 }
             }
             if (grid.count(hashFunction(x, y, z - 1)))
             {
-                if (grid[hashFunction(x, y, z - 1)]->cellType == "fluid" || grid.count(hashFunction(x, y - 1, z - 1)) && grid[hashFunction(x, y - 1, z - 1)]->cellType == "fluid")
+                if (grid[hashFunction(x, y, z - 1)]->cellType == FLUID || grid.count(hashFunction(x, y - 1, z - 1)) && 
+                    grid[hashFunction(x, y - 1, z - 1)]->cellType == FLUID)
                 {
                     sumY += grid[hashFunction(x, y, z - 1)]->u.y;
                 }
@@ -177,42 +187,47 @@ class Simulator
     
             if (grid.count(hashFunction(x, y, z + 1)))
             {
-                if (currentIsFluid || grid[hashFunction(x, y, z + 1)]->cellType == "fluid")
+                if (currentIsFluid || grid[hashFunction(x, y, z + 1)]->cellType == FLUID)
                 {
                     sumZ += grid[hashFunction(x, y, z + 1)]->u.z;
                 }
             }
             if (grid.count(hashFunction(x, y, z - 1)))
             {
-                if (grid[hashFunction(x, y, z - 1)]->cellType == "fluid" || grid.count(hashFunction(x, y, z - 2)) && grid[hashFunction(x, y, z - 2)]->cellType == "fluid")
+                if (grid[hashFunction(x, y, z - 1)]->cellType == FLUID || grid.count(hashFunction(x, y, z - 2)) && 
+                    grid[hashFunction(x, y, z - 2)]->cellType == FLUID)
                 {
                     sumZ += grid[hashFunction(x, y, z - 1)]->u.z;
                 }
             }
             if (grid.count(hashFunction(x + 1, y, z)))
             {
-                if (grid[hashFunction(x + 1, y, z)]->cellType == "fluid" || grid.count(hashFunction(x + 1, y, z - 1)) && grid[hashFunction(x + 1, y, z - 1)]->cellType == "fluid")
+                if (grid[hashFunction(x + 1, y, z)]->cellType == FLUID || grid.count(hashFunction(x + 1, y, z - 1)) && 
+                    grid[hashFunction(x + 1, y, z - 1)]->cellType == FLUID)
                 {
                     sumZ += grid[hashFunction(x + 1, y, z)]->u.z;
                 }
             }
             if (grid.count(hashFunction(x - 1, y, z)))
             {
-                if (grid[hashFunction(x - 1, y, z)]->cellType == "fluid" || grid.count(hashFunction(x - 1, y, z - 1)) && grid[hashFunction(x - 1, y, z - 1)]->cellType == "fluid")
+                if (grid[hashFunction(x - 1, y, z)]->cellType == FLUID || grid.count(hashFunction(x - 1, y, z - 1)) && 
+                    grid[hashFunction(x - 1, y, z - 1)]->cellType == FLUID)
                 {
                     sumZ += grid[hashFunction(x - 1, y, z)]->u.z;
                 }
             }
             if (grid.count(hashFunction(x, y + 1, z)))
             {
-                if (grid[hashFunction(x, y + 1, z)]->cellType == "fluid" || grid.count(hashFunction(x, y + 1, z - 1)) && grid[hashFunction(x, y + 1, z - 1)]->cellType == "fluid")
+                if (grid[hashFunction(x, y + 1, z)]->cellType == FLUID || grid.count(hashFunction(x, y + 1, z - 1)) && 
+                    grid[hashFunction(x, y + 1, z - 1)]->cellType == FLUID)
                 {
                     sumZ += grid[hashFunction(x, y + 1, z)]->u.z;
                 }
             }
             if (grid.count(hashFunction(x, y - 1, z)))
             {
-                if (grid[hashFunction(x, y - 1, z)]->cellType == "fluid" || grid.count(hashFunction(x, y - 1, z - 1)) && grid[hashFunction(x, y - 1, z - 1)]->cellType == "fluid")
+                if (grid[hashFunction(x, y - 1, z)]->cellType == FLUID || grid.count(hashFunction(x, y - 1, z - 1)) && 
+                    grid[hashFunction(x, y - 1, z - 1)]->cellType == FLUID)
                 {
                     sumZ += grid[hashFunction(x, y - 1, z)]->u.z;
                 }
@@ -450,7 +465,7 @@ class Simulator
             for (auto& particle : markerParticles)
             {
                 int particleCellX = int(particle.pos.x); // TODO: casting?
-                int particleCellY = int(particle.pos.y);
+                int particleCellY = int(particle.pos.y); // TODO: Also make sure that world/cell space choice is consistent
                 int particleCellZ = int(particle.pos.z);
 
                 int cellKey = hashFunction(particleCellX, particleCellY, particleCellZ);
@@ -459,7 +474,7 @@ class Simulator
                 {
                     if (xMin <= particleCellX && particleCellX < xMax && yMin <= particleCellY && particleCellY < yMax && zMin <= particleCellZ && particleCellZ < zMax)
                     {
-                        Cell* newCell = new Cell({ particleCellX, particleCellY, particleCellZ }, "fluid", 0);
+                        Cell* newCell = new Cell({ particleCellX, particleCellY, particleCellZ }, FLUID, 0);
                         grid.insert(std::make_pair(
                             cellKey,
                             std::unique_ptr<Cell>(newCell)
@@ -515,9 +530,9 @@ class Simulator
                         }
                     }
                 }
-                else if (grid[cellKey]->cellType != "solid")
+                else if (grid[cellKey]->cellType != SOLID)
                 {
-                    grid[cellKey]->cellType = "fluid";
+                    grid[cellKey]->cellType = FLUID;
                     grid[cellKey]->layer = 0;
                 }
             }
@@ -531,7 +546,7 @@ class Simulator
 
                 for (auto& cell : grid)
                 {
-                    if ((cell.second->cellType == "solid") || cell.second->layer != currentLayer - 1)
+                    if ((cell.second->cellType == SOLID) || cell.second->layer != currentLayer - 1)
                     {
                         continue;
                     }
@@ -546,9 +561,9 @@ class Simulator
 
                         if (grid.count(neighborKey))
                         {
-                            if (grid[neighborKey]->layer == -1 && grid[neighborKey]->cellType != "solid") // TODO: solid cells do not persist here
+                            if (grid[neighborKey]->layer == -1 && grid[neighborKey]->cellType != SOLID) // TODO: solid cells do not persist here
                             {
-                                grid[neighborKey]->cellType = "air";
+                                grid[neighborKey]->cellType = AIR;
                                 grid[neighborKey]->layer = currentLayer;
                             }
                         }
@@ -559,10 +574,10 @@ class Simulator
                                 continue;
                             }
 
-                            std::string newCellType = "solid";
+                            uint16_t newCellType = SOLID;
                             if (xMin <= neighborX && neighborX < xMax && yMin <= neighborY && neighborY < yMax && zMin <= neighborZ && neighborZ < zMax)
                             {
-                                newCellType = "air";
+                                newCellType = AIR;
                             }
 
                             Cell* newCell = new Cell({ neighborX, neighborY, neighborZ }, newCellType, currentLayer);
@@ -794,7 +809,7 @@ class Simulator
             // Apply convection with backwards particle trace or Section 4.1 Step 3a
             for (auto& cell : grid)
             {
-                if (cell.second->cellType == "fluid") // TODO: To me, this only makes since if we only update the cells that contain fluid, but it does not specify this directly
+                if (cell.second->cellType == FLUID) // TODO: To me, this only makes since if we only update the cells that contain fluid, but it does not specify this directly
                 {
                     // TODO: Fix mismatch between real location and cell indexes
                     // TODO: Assuming cell position represents to location of the minimum corner in "cell space"
@@ -808,7 +823,7 @@ class Simulator
 
             for (auto& cell : grid)
             {
-                if (cell.second->cellType == "fluid")
+                if (cell.second->cellType == FLUID)
                 {
                     cell.second->u = cell.second->temp;
                 }
@@ -821,14 +836,14 @@ class Simulator
             // Assuming that z is the up/down direction and that velocity components in air or solid celltypes but bordering fluids are to be affected
             for (auto& cell : grid)
             {
-                if (cell.second->cellType == "fluid")
+                if (cell.second->cellType == FLUID)
                 {
                     cell.second->u.z -= g * deltaT;
                 }
                 else {
                     int neighborKey = hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1);
 
-                    if (grid.count(neighborKey) && grid[neighborKey]->cellType == "fluid")
+                    if (grid.count(neighborKey) && grid[neighborKey]->cellType == FLUID)
                     {
                         cell.second->u.z -= g * deltaT;
                     }
@@ -864,7 +879,7 @@ class Simulator
             int i = 0;
             for (auto& cell : grid)
             {
-                if (cell.second->cellType == "fluid")
+                if (cell.second->cellType == FLUID)
                 {
                     cell.second->tempInt = i;
                     i++;
@@ -880,7 +895,7 @@ class Simulator
             i = 0;
             for (auto& cell : grid)
             {
-                if (cell.second->cellType != "fluid")
+                if (cell.second->cellType != FLUID)
                 {
                     continue;
                 }
@@ -900,11 +915,11 @@ class Simulator
                         continue;
                     }
 
-                    if (grid[hashFunction(neighborX, neighborY, neighborZ)]->cellType != "solid")
+                    if (grid[hashFunction(neighborX, neighborY, neighborZ)]->cellType != SOLID)
                     {
                         nonSolidNeighbors++;
 
-                        if (grid[hashFunction(neighborX, neighborY, neighborZ)]->cellType == "fluid")
+                        if (grid[hashFunction(neighborX, neighborY, neighborZ)]->cellType == FLUID)
                         {
                             A.insert(i, grid[hashFunction(neighborX, neighborY, neighborZ)]->tempInt) = 1;
                         }
@@ -925,34 +940,34 @@ class Simulator
                 double divergence = 0.0;
 
                 if (!grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) || 
-                    grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid")
+                    grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != SOLID)
                 {
                     divergence -= cell.second->u.x; 
                 }
                 if (grid.count(hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)) &&
-                    grid[hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid")
+                    grid[hashFunction(cell.second->pos.x + 1, cell.second->pos.y, cell.second->pos.z)]->cellType != SOLID)
                 {
                     divergence += grid[hashFunction(currentCellX + 1, currentCellY, currentCellZ)]->u.x;
                 }
 
                 if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) ||
-                    grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid")
+                    grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != SOLID)
                 {
                     divergence -= cell.second->u.y;
                 }
                 if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)) &&
-                    grid[hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)]->cellType != "solid")
+                    grid[hashFunction(cell.second->pos.x, cell.second->pos.y + 1, cell.second->pos.z)]->cellType != SOLID)
                 {
                     divergence += grid[hashFunction(currentCellX, currentCellY + 1, currentCellZ)]->u.y;
                 }
 
                 if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) ||
-                    grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid")
+                    grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != SOLID)
                 {
                     divergence -= cell.second->u.z;
                 }
                 if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)) &&
-                    grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)]->cellType != "solid")
+                    grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z + 1)]->cellType != SOLID)
                 {
                     divergence += grid[hashFunction(currentCellX, currentCellY, currentCellZ + 1)]->u.z;
                 }
@@ -967,11 +982,11 @@ class Simulator
 
             for (auto& cell : grid)
             {
-                if (cell.second->cellType == "fluid")
+                if (cell.second->cellType == FLUID)
                 {
                     cell.second->p = P[cell.second->tempInt];
                 }
-                else if (cell.second->cellType == "air")
+                else if (cell.second->cellType == AIR)
                 {
                     cell.second->p = pAtm;
                 }
@@ -982,13 +997,14 @@ class Simulator
         {
             // Apply pressure or Section 4.1 Step 3e
             // TODO: Maybe abstract pressure divergence
+            //std::cout << (grid.count(hashFunction(0, 0, -5)) && grid[hashFunction(0, 0, -5)]->cellType == FLUID) << std::endl;
             for (auto& cell : grid)
             {
-                if (cell.second->cellType == "fluid")
+                if (cell.second->cellType == FLUID)
                 {
                     if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)))
                     {
-                        if (grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid")
+                        if (grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != SOLID)
                         {
                             cell.second->u.x -= deltaT / (density * h) * (
                                 cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p);
@@ -1002,7 +1018,7 @@ class Simulator
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)))
                     {
-                        if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid")
+                        if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != SOLID)
                         {
                             cell.second->u.y -= deltaT / (density * h) * (
                                 cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p);
@@ -1016,7 +1032,7 @@ class Simulator
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)))
                     {
-                        if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid")
+                        if (grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != SOLID)
                         {
                             cell.second->u.z -= deltaT / (density * h) * (
                                 cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p);
@@ -1029,10 +1045,10 @@ class Simulator
                         //std::cout << cell.second->pos.x << " " << cell.second->pos.y << " " << cell.second->pos.z << " z " << deltaT / (density * h) * cell.second->p << std::endl;
                     }
                 }
-                else if (cell.second->cellType == "air")
+                else if (cell.second->cellType == AIR)
                 {
                     if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) &&
-                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType == "fluid")
+                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType == SOLID)
                     {
                         cell.second->u.x -= deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p);
@@ -1040,7 +1056,7 @@ class Simulator
                         //    cell.second->p - grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->p) << std::endl;
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) &&
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType == "fluid")
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType == SOLID)
                     {
                         cell.second->u.y -= deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p);
@@ -1048,7 +1064,7 @@ class Simulator
                         //    cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->p) << std::endl;
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) &&
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType == "fluid")
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType == SOLID)
                     {
                         cell.second->u.z -= deltaT / (density * h) * (
                             cell.second->p - grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->p);
@@ -1064,7 +1080,7 @@ class Simulator
             // Extrapolate fluid velocities into surrounding cells or Section 4.1 Step 3f
             for (auto& cell : grid)
             {
-                cell.second->layer = cell.second->cellType == "fluid" ? 0 : -1;
+                cell.second->layer = cell.second->cellType == FLUID ? 0 : -1;
             }
 
             // Assuming "to" means inclusive
@@ -1103,15 +1119,15 @@ class Simulator
 
                     if (neighborCount > 0)
                     {
-                        if (!grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) || grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "fluid")
+                        if (!grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) || grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != FLUID)
                         {
                             cell.second->u.x = totalNeighborVelocity.x / neighborCount;
                         }
-                        if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) || grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "fluid")
+                        if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) || grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != FLUID)
                         {
                             cell.second->u.y = totalNeighborVelocity.y / neighborCount;
                         }
-                        if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) || grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "fluid")
+                        if (!grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) || grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != FLUID)
                         {
                             cell.second->u.z = totalNeighborVelocity.z / neighborCount;
                         }
@@ -1128,22 +1144,22 @@ class Simulator
             // Assuming boundary cells always only have one side exposed to air or fluid
             for (auto& cell : grid)
             {
-                if (cell.second->cellType != "solid")
+                if (cell.second->cellType != SOLID)
                 {
                     if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) && 
-                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType == "solid" && 
+                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType == SOLID && 
                         cell.second->u.x < 0) 
                     {
                         cell.second->u.x = 0.0;
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) && 
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType == "solid" && 
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType == SOLID &&
                         cell.second->u.y < 0)
                     {
                         cell.second->u.y = 0.0;
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) &&
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType == "solid" &&
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType == SOLID &&
                         cell.second->u.z < 0)
                     {
                         cell.second->u.z = 0.0;
@@ -1152,19 +1168,19 @@ class Simulator
                 else {
                     // TODO: Abstract or optimize this long expression
                     if (grid.count(hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)) &&
-                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != "solid" &&
+                        grid[hashFunction(cell.second->pos.x - 1, cell.second->pos.y, cell.second->pos.z)]->cellType != SOLID &&
                         cell.second->u.x > 0)
                     {
                         cell.second->u.x = 0.0;
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)) &&
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != "solid" &&
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y - 1, cell.second->pos.z)]->cellType != SOLID &&
                         cell.second->u.y > 0)
                     {
                         cell.second->u.y = 0.0;
                     }
                     if (grid.count(hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)) &&
-                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != "solid" &&
+                        grid[hashFunction(cell.second->pos.x, cell.second->pos.y, cell.second->pos.z - 1)]->cellType != SOLID &&
                         cell.second->u.z > 0)
                     {
                         cell.second->u.z = 0.0;

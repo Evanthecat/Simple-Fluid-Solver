@@ -113,6 +113,9 @@ class Application
 		const VkFormat imageFormat{ VK_FORMAT_B8G8R8A8_SRGB };
 		VkFormat depthFormat{ VK_FORMAT_UNDEFINED };
 
+		// Descriptor set layout
+		VkDescriptorSetLayout descriptorSetLayout;
+
 		// Vertex buffers
 		VkDeviceSize vBufferSize;
 		VkDeviceSize boundsVertexBufferSize;
@@ -138,6 +141,16 @@ class Application
 
 		// Shader data
 		std::array<ShaderDataBuffer, maxFramesInFlight> shaderDataBuffers;
+
+		std::array<VkBuffer, maxFramesInFlight> cellPositionBuffers;
+		std::array<VmaAllocation, maxFramesInFlight> cellPositionBufferAllocations;
+		std::array<VmaAllocationInfo, maxFramesInFlight> cellPositionBufferAllocationProperties{};
+		std::array<VkDescriptorBufferInfo, maxFramesInFlight> cellPositionDescriptorBufferInfo;
+
+		std::array<VkBuffer, maxFramesInFlight> cellTypeBuffers;
+		std::array<VmaAllocation, maxFramesInFlight> cellTypeBufferAllocations;
+		std::array<VmaAllocationInfo,maxFramesInFlight> cellTypeBufferAllocationProperties{};
+		std::array<VkDescriptorBufferInfo, maxFramesInFlight> cellTypeDescriptorBufferInfo;
 
 		// Sync objects
 		VkSemaphoreCreateInfo semaphoreInfo;
@@ -172,6 +185,7 @@ class Application
 
 		// Controls
 		bool simulatorPaused = false;
+		bool showCells = false;
 	public:
 		void initInstance()
 		{
@@ -186,8 +200,14 @@ class Application
 				.apiVersion = VK_API_VERSION_1_3
 			};
 
-			uint32_t instanceExtensionsCount{ 0 };
-			char const* const* instanceExtensions{ SDL_Vulkan_GetInstanceExtensions(&instanceExtensionsCount) };
+			uint32_t SDLinstanceExtensionsCount{ 0 };
+			char const* const* SDLinstanceExtensions{ SDL_Vulkan_GetInstanceExtensions(&SDLinstanceExtensionsCount) };
+			check(SDLinstanceExtensions, "Unable to get instance extensions for SDL3");
+
+			uint32_t instanceExtensionsCount = SDLinstanceExtensionsCount + 1;
+			const char** instanceExtensions = static_cast<const char**>(SDL_malloc(instanceExtensionsCount * sizeof(const char*)));
+			instanceExtensions[0] = VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME;
+			SDL_memcpy(&instanceExtensions[1], SDLinstanceExtensions, SDLinstanceExtensionsCount * sizeof(const char*));
 
 			VkInstanceCreateInfo instanceInfo
 			{
@@ -261,7 +281,7 @@ class Application
 			{
 				.samplerAnisotropy = VK_TRUE
 			};
-			const std::vector<const char*> deviceExtensions{ VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+			const std::vector<const char*> deviceExtensions{ VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME };
 			VkDeviceCreateInfo deviceInfo
 			{
 				.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
@@ -275,6 +295,15 @@ class Application
 
 			check(vkCreateDevice(devices[deviceIndex], &deviceInfo, nullptr, &device), "Unable to create Vulkan logical device");
 			vkGetDeviceQueue(device, queueFamilyIndex, 0, &queue);
+		}
+
+		void loadExtensions()
+		{
+			vkCmdPushDescriptorSetKHR = (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(device, "vkCmdPushDescriptorSetKHR");
+			check(vkCmdPushDescriptorSetKHR, "Unable to find function pointer for vkCmdPushDescriptorSetKHR");
+
+			PFN_vkGetPhysicalDeviceProperties2KHR vkGetPhysicalDeviceProperties2KHR = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2KHR>(vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceProperties2KHR"));
+			check(vkGetPhysicalDeviceProperties2KHR, "Unable to find function pointer for vkGetPhysicalDeviceProperties2KHR");
 		}
 
 		void initVMA()
@@ -413,6 +442,31 @@ class Application
 			check(vkCreateImageView(device, &depthViewInfo, nullptr, &depthImageView), "Unable to create depth image view");
 		}
 
+		void initDescriptorSetLayout()
+		{
+			std::array<VkDescriptorSetLayoutBinding, 2> descriptorSetLayoutBindings{};
+
+			descriptorSetLayoutBindings[0].binding = 0;
+			descriptorSetLayoutBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+			descriptorSetLayoutBindings[0].descriptorCount = 1;
+			descriptorSetLayoutBindings[0].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+
+			descriptorSetLayoutBindings[1].binding = 1;
+			descriptorSetLayoutBindings[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+			descriptorSetLayoutBindings[1].descriptorCount = 1;
+			descriptorSetLayoutBindings[1].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+
+			VkDescriptorSetLayoutCreateInfo descriptorSetLayoutInfo
+			{
+				.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+				.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT,
+				.bindingCount = static_cast<uint32_t>(descriptorSetLayoutBindings.size()),
+				.pBindings = descriptorSetLayoutBindings.data()
+			};
+
+			check(vkCreateDescriptorSetLayout(device, &descriptorSetLayoutInfo, nullptr, &descriptorSetLayout), "Unable to create descriptor set layout");
+		}
+
 		void allocateBuffers()
 		{
 			int xMin = simulator->xMin;
@@ -508,11 +562,13 @@ class Application
 					.size = sizeof(ShaderData),
 					.usage = VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT
 				};
+
 				VmaAllocationCreateInfo uBufferAllocationInfo
 				{
 					.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_ALLOW_TRANSFER_INSTEAD_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
 					.usage = VMA_MEMORY_USAGE_AUTO
 				};
+
 				check(vmaCreateBuffer(allocator, &uBufferInfo, &uBufferAllocationInfo, &shaderDataBuffers[i].buffer, &shaderDataBuffers[i].allocation, &shaderDataBuffers[i].allocationInfo), "Unable to allocate shader data buffer");
 
 				VkBufferDeviceAddressInfo uBufferBdaInfo
@@ -521,6 +577,51 @@ class Application
 					.buffer = shaderDataBuffers[i].buffer
 				};
 				shaderDataBuffers[i].deviceAddress = vkGetBufferDeviceAddress(device, &uBufferBdaInfo);
+
+				// Push descriptor buffer for cell instance positions
+				VkBufferCreateInfo cellPositionBufferInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+					.size = sizeof(glm::ivec3) * (xMax - xMin) * (yMax - yMin) * (zMax - zMin),
+					.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
+				};
+
+				VmaAllocationCreateInfo cellPositionBufferAllocationInfo
+				{
+					.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_ALLOW_TRANSFER_INSTEAD_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
+					.usage = VMA_MEMORY_USAGE_AUTO
+				};
+
+				check(vmaCreateBuffer(allocator, &cellPositionBufferInfo, &cellPositionBufferAllocationInfo, &cellPositionBuffers[i], &cellPositionBufferAllocations[i], &cellPositionBufferAllocationProperties[i]), "Unable to allocate cell position buffer");
+
+				// Push descriptor buffer for cell instance types
+				VkBufferCreateInfo cellTypeBufferInfo
+				{
+					.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+					.size = sizeof(uint32_t) * (xMax - xMin) * (yMax - yMin) * (zMax - zMin),
+					.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
+				};
+
+				VmaAllocationCreateInfo cellTypeBufferAllocationInfo
+				{
+					.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_ALLOW_TRANSFER_INSTEAD_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
+					.usage = VMA_MEMORY_USAGE_AUTO
+				};
+
+				check(vmaCreateBuffer(allocator, &cellTypeBufferInfo, &cellTypeBufferAllocationInfo, &cellTypeBuffers[i], &cellTypeBufferAllocations[i], &cellTypeBufferAllocationProperties[i]), "Unable to allocate cell type buffer");
+
+				// Create descriptor buffer info objects
+				cellPositionDescriptorBufferInfo[i] = {
+					.buffer = cellPositionBuffers[i],
+					.offset = 0,
+					.range = VK_WHOLE_SIZE
+				};
+
+				cellTypeDescriptorBufferInfo[i] = {
+					.buffer = cellTypeBuffers[i],
+					.offset = 0,
+					.range = VK_WHOLE_SIZE
+				};
 			}
 
 			shaderData.xMin = xMin;
@@ -609,8 +710,8 @@ class Application
 			VkPushConstantRange pushConstantRange{ .stageFlags = VK_SHADER_STAGE_VERTEX_BIT, .size = sizeof(VkDeviceAddress) };
 			VkPipelineLayoutCreateInfo pipelineLayoutInfo{
 				.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-				.setLayoutCount = 0,
-				.pSetLayouts = nullptr, // TODO: Disabled set layouts because no descriptor sets are used for textures. I think push constants are still needed for shader data.
+				.setLayoutCount = 1,
+				.pSetLayouts = &descriptorSetLayout,
 				.pushConstantRangeCount = 1,
 				.pPushConstantRanges = &pushConstantRange
 			};
@@ -764,10 +865,12 @@ class Application
 		{
 			initInstance();
 			initDevice();
+			loadExtensions();
 			initVMA();
 			initWindow();
 			initSwapchain();
 			initSimulator();
+			initDescriptorSetLayout();
 			allocateBuffers();
 			initSyncObjects();
 			initCommandPool();
@@ -788,10 +891,27 @@ class Application
 				checkSwapchain(vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, imageAcquiredSemaphores[frameIndex], VK_NULL_HANDLE, &imageIndex), "Unable to acquire next swapchain image");
 
 				// Update shader data
-				shaderData.projection = glm::perspective(glm::radians(45.0f), (float)windowSize.x / (float)windowSize.y, 0.1f, 32.0f);
+				shaderData.projection = glm::perspective(glm::radians(45.0f), (float) windowSize.x / (float) windowSize.y, 0.1f, 32.0f);
 				shaderData.view = glm::translate(glm::mat4(1.0f), cameraPosition);
 				shaderData.rotation = glm::mat4_cast(glm::quat(cameraRotation));
 				memcpy(shaderDataBuffers[frameIndex].allocationInfo.pMappedData, &shaderData, sizeof(ShaderData));
+
+				std::vector<glm::ivec3> cellPositions;
+				std::vector<uint32_t> cellTypes;
+				uint32_t cellCount = 0;
+
+				for (auto& cell : simulator->grid)
+				{
+					cellCount++;
+					cellPositions.push_back(cell.second->pos);
+					cellTypes.push_back(cell.second->cellType);
+				}
+				
+				if (cellCount)
+				{
+					memcpy(cellPositionBufferAllocationProperties[frameIndex].pMappedData, cellPositions.data(), cellPositions.size() * sizeof(glm::ivec3));
+					memcpy(cellTypeBufferAllocationProperties[frameIndex].pMappedData, cellTypes.data(), cellTypes.size() * sizeof(uint32_t));
+				}
 
 				// Build command buffer
 				auto commandBuffer = commandBuffers[frameIndex];
@@ -920,13 +1040,39 @@ class Application
 
 				vkCmdDraw(commandBuffer, vertexCount, 1, 0, 0);
 
-				// Draw bounds
+				// Bind pipeline and buffers
 				vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, linesPipeline);
 
 				vkCmdBindVertexBuffers(commandBuffer, 0, 1, &boundsBuffer, &vOffset);
 				vkCmdBindIndexBuffer(commandBuffer, boundsBuffer, boundsVertexBufferSize, VK_INDEX_TYPE_UINT16);
 
-				vkCmdDrawIndexed(commandBuffer, 24, 1, 0, 0, 0);
+				// Write to push descriptors
+				std::array<VkWriteDescriptorSet, 2> writeDescriptorSets{};
+
+				writeDescriptorSets[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+				writeDescriptorSets[0].dstSet = 0;
+				writeDescriptorSets[0].dstBinding = 0;
+				writeDescriptorSets[0].descriptorCount = 1;
+				writeDescriptorSets[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+				writeDescriptorSets[0].pBufferInfo = &cellPositionDescriptorBufferInfo[frameIndex];
+
+				writeDescriptorSets[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+				writeDescriptorSets[1].dstSet = 0;
+				writeDescriptorSets[1].dstBinding = 1;
+				writeDescriptorSets[1].descriptorCount = 1;
+				writeDescriptorSets[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+				writeDescriptorSets[1].pBufferInfo = &cellTypeDescriptorBufferInfo[frameIndex];
+
+				vkCmdPushDescriptorSetKHR(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0, 2, writeDescriptorSets.data());
+
+				// Draw
+				if (!showCells)
+				{
+					vkCmdDrawIndexed(commandBuffer, 24, 1, 0, 0, 0);
+				}
+				else {
+					vkCmdDrawIndexed(commandBuffer, 24, 1 + cellCount, 0, 0, 0);
+				}
 
 				vkCmdEndRendering(commandBuffer);
 
@@ -1020,6 +1166,9 @@ class Application
 					if (event.type == SDL_EVENT_KEY_DOWN) {
 						if (event.key.key == SDLK_P) {
 							simulatorPaused = !simulatorPaused;
+						}
+						if (event.key.key == SDLK_S) {
+							showCells = !showCells;
 						}
 					}
 					// Window resize
@@ -1117,6 +1266,10 @@ class Application
 				vkDestroyFence(device, fences[i], nullptr);
 				vkDestroySemaphore(device, imageAcquiredSemaphores[i], nullptr);
 				vmaDestroyBuffer(allocator, shaderDataBuffers[i].buffer, shaderDataBuffers[i].allocation);
+				vmaDestroyBuffer(allocator, vBuffers[i], vBufferAllocations[i]);
+				vmaDestroyBuffer(allocator, vTempBuffers[i], vTempBufferAllocations[i]);
+				vmaDestroyBuffer(allocator, cellPositionBuffers[i], cellPositionBufferAllocations[i]);
+				vmaDestroyBuffer(allocator, cellTypeBuffers[i], cellTypeBufferAllocations[i]);
 			}
 			for (auto i = 0; i < renderCompleteSemaphores.size(); i++) {
 				vkDestroySemaphore(device, renderCompleteSemaphores[i], nullptr);
@@ -1126,15 +1279,8 @@ class Application
 			for (auto i = 0; i < swapchainImageViews.size(); i++) {
 				vkDestroyImageView(device, swapchainImageViews[i], nullptr);
 			}
-			for (auto i = 0; i < maxFramesInFlight; i++)
-			{
-				vmaDestroyBuffer(allocator, vBuffers[i], vBufferAllocations[i]);
-			}
-			for (auto i = 0; i < maxFramesInFlight; i++)
-			{
-				vmaDestroyBuffer(allocator, vTempBuffers[i], vTempBufferAllocations[i]);
-			}
 			vmaDestroyBuffer(allocator, boundsBuffer, boundsBufferAllocation);
+			vkDestroyDescriptorSetLayout(device, descriptorSetLayout, nullptr);
 			vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
 			vkDestroyPipeline(device, pointsPipeline, nullptr);
 			vkDestroyPipeline(device, linesPipeline, nullptr);

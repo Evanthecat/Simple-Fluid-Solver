@@ -7,7 +7,7 @@ struct Cell {
 		double p = 0.0;
 		glm::vec3 u;
 		glm::ivec3 pos;
-		std::string cellType; // fluid, air, or solid
+		uint16_t cellType; // fluid, air, or solid
 		int layer = 0;
 
 		Cell* neighbor1 = nullptr; // (x + 1, y, z)
@@ -31,7 +31,7 @@ struct Cell {
 
 		Cell() {}
 
-		Cell(glm::ivec3 pos, std::string cellType, int layer, double p = 0.0f, glm::vec3 u = { 0.0f, 0.0f, 0.0f }) : p(p), u(u), pos(pos), cellType(cellType), layer(layer)
+		Cell(glm::ivec3 pos, uint16_t cellType, int layer, double p = 0.0f, glm::vec3 u = { 0.0f, 0.0f, 0.0f }) : p(p), u(u), pos(pos), cellType(cellType), layer(layer)
 		{}
 };
 
